@@ -24,6 +24,8 @@ export default tseslint.config(
   },
   {
     rules: {
+      // TS 负责未定义检查，no-undef 会误报 TS 类型名（如 NodeListOf）
+      'no-undef': 'off',
       'vue/multi-word-component-names': 'off',
       'vue/no-v-html': 'off',
     },

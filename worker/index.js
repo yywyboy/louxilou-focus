@@ -1,3 +1,6 @@
+const UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+
 const SUGGEST_URLS = {
   google: 'https://suggestqueries.google.com/complete/search?client=firefox&q=',
   bing: 'https://api.bing.com/osjson.aspx?query=',
@@ -24,7 +27,7 @@ export default {
 
     try {
       const res = await fetch(target, {
-        headers: { 'User-Agent': 'Mozilla/5.0' },
+        headers: { 'User-Agent': UA },
       })
 
       const buffer = await res.arrayBuffer()

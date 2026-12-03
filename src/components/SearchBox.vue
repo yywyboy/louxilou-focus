@@ -23,9 +23,9 @@ let isSwitching = false
 let expandTl: gsap.core.Timeline | null = null
 
 // 搜索词变化时获取建议
-watch(query, (q) => {
+watch([query, () => store.activeId], () => {
   selectedIndex.value = -1
-  debouncedFetch(q, store.activeEngine)
+  debouncedFetch(query.value, store.activeEngine)
 })
 
 // ---- 点击外部关闭 ----
@@ -39,18 +39,32 @@ function handleClickOutside(e: MouseEvent) {
 // ---- 全局键盘监听 ----
 function handleGlobalKey(e: KeyboardEvent) {
   if (isFocused.value) return
-  if (e.key === 'Escape') return
+  if (e.isComposing || e.key === 'Escape') return
   if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
     const tag = (e.target as HTMLElement)?.tagName
     if (tag !== 'INPUT' && tag !== 'TEXTAREA') {
       e.preventDefault()
+      query.value += e.key
       doFocus()
     }
   }
 }
 
 function handleGlobalEsc(e: KeyboardEvent) {
-  if (e.key === 'Escape' && isFocused.value) doBlur()
+  if (e.key === 'Escape' && isFocused.value && !e.isComposing) handleEscape(e)
+}
+
+/** 分层退出：先收引擎列表，再清建议，最后才失焦 */
+function handleEscape(e: KeyboardEvent) {
+  e.stopPropagation()
+  if (showEngineList.value) {
+    collapseEngineList()
+  } else if (suggestions.value.length > 0) {
+    clearSuggestions()
+    selectedIndex.value = -1
+  } else {
+    doBlur()
+  }
 }
 
 onMounted(() => {
@@ -85,7 +99,6 @@ function doFocus() {
     tl.to(engineEl, { x: 0, opacity: 1, duration: 0.25, ease: 'power2.out' })
     if (engineName) {
       tl.to(engineName, { opacity: 1, duration: 0.2, ease: 'power2.out' }, 0)
-      tl.to(engineName, { opacity: 0, duration: 0.3, ease: 'power2.in' }, '+=0.5')
     }
   })
 }
@@ -154,8 +167,12 @@ function selectSuggestion(s: string) {
 
 // ---- 引擎列表展开/收起（搜索栏变形） ----
 function toggleEngineList() {
-  if (!isFocused.value) return
-  showEngineList.value ? collapseEngineList() : expandEngineList()
+  if (!isFocused.value) doFocus()
+  if (showEngineList.value) {
+    collapseEngineList()
+  } else {
+    expandEngineList()
+  }
 }
 
 function expandEngineList() {
@@ -256,7 +273,6 @@ function switchEngine(id: string) {
           ease: 'power2.out',
           onComplete: () => {
             isSwitching = false
-            gsap.to(engineName, { opacity: 0, duration: 0.3, ease: 'power2.in', delay: 0.5 })
           },
         })
       })
@@ -268,6 +284,8 @@ function switchEngine(id: string) {
 
 // ---- 键盘导航 ----
 function onKeyDown(e: KeyboardEvent) {
+  // IME 组合输入期间（如中文拼音选词）不拦截按键，Enter/方向键应交给输入法
+  if (e.isComposing) return
   if (e.key === 'ArrowDown') {
     e.preventDefault()
     if (showEngineList.value) return
@@ -286,14 +304,7 @@ function onKeyDown(e: KeyboardEvent) {
       onSearch()
     }
   } else if (e.key === 'Escape') {
-    if (showEngineList.value) {
-      collapseEngineList()
-    } else if (suggestions.value.length > 0) {
-      clearSuggestions()
-      selectedIndex.value = -1
-    } else {
-      doBlur()
-    }
+    handleEscape(e)
   } else if (e.altKey && e.key >= '1' && e.key <= '9') {
     e.preventDefault()
     const i = parseInt(e.key) - 1
@@ -320,26 +331,26 @@ function onKeyDown(e: KeyboardEvent) {
       <div class="search-row">
         <!-- Engine icon + name -->
         <div class="engine-anim">
-          <button class="engine-btn" :title="store.activeEngine.name" @click.stop="toggleEngineList">
+          <button class="engine-btn" :title="store.activeEngine.name" @mousedown.prevent @click.stop="toggleEngineList">
             <div class="engine-icon" v-html="store.getIcon(store.activeEngine.id)"></div>
           </button>
           <span class="engine-name">{{ store.activeEngine.name }}</span>
         </div>
-
-        <span class="search-text">搜索</span>
 
         <input
           ref="inputRef"
           v-model="query"
           class="search-input"
           role="combobox"
+          :placeholder="store.activeEngine.placeholder"
+          :aria-label="store.activeEngine.placeholder"
           :aria-expanded="suggestions.length > 0"
           aria-haspopup="listbox"
           @keydown="onKeyDown"
         />
 
-        <button class="search-icon-btn" :class="{ 'is-active': isHovered || isFocused }" @click.stop="onSearch()">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="white" stroke-width="2" stroke-linecap="round">
+        <button class="search-icon-btn" :class="{ 'is-active': isHovered || isFocused }" @mousedown.prevent @click.stop="onSearch()">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
             <circle cx="11" cy="11" r="8" />
             <line x1="21" y1="21" x2="16.65" y2="16.65" />
           </svg>
@@ -353,6 +364,7 @@ function onKeyDown(e: KeyboardEvent) {
           :key="eng.id"
           class="engine-item"
           :class="{ active: eng.id === store.activeId }"
+          @mousedown.prevent
           @click.stop="switchEngine(eng.id)"
         >
           <span class="engine-item-icon" v-html="store.getIcon(eng.id)"></span>
@@ -389,10 +401,10 @@ function onKeyDown(e: KeyboardEvent) {
   width: 200px;
   height: 40px;
   border-radius: 20px;
-  background: rgba(255, 255, 255, 0.2);
+  background: var(--glass);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 0.5px solid rgba(255, 255, 255, 0.15);
+  border: 0.5px solid var(--glass-border);
   cursor: text;
   overflow: hidden;
   /* 仅对非变形属性用 CSS transition，高度/圆角交给 GSAP */
@@ -403,15 +415,15 @@ function onKeyDown(e: KeyboardEvent) {
   width: 100%;
   height: 48px;
   border-radius: 24px;
-  background: rgba(255, 255, 255, 0.35);
+  background: var(--glass-hover);
 }
 
 .search-bar.is-focused {
   width: 100%;
   height: 48px;
   border-radius: 24px;
-  background: rgba(255, 255, 255, 0.25);
-  border-color: rgba(255, 255, 255, 0.3);
+  background: var(--glass-focus);
+  border-color: var(--glass-border-focus);
 }
 
 /* ---- 搜索行（固定在顶部） ---- */
@@ -440,6 +452,12 @@ function onKeyDown(e: KeyboardEvent) {
   display: flex;
   align-items: center;
   gap: 6px;
+  /* 未聚焦时图标不可见，点击应穿透到搜索栏触发聚焦，而不是落在隐形按钮上 */
+  pointer-events: none;
+}
+
+.search-bar.is-focused .engine-anim {
+  pointer-events: auto;
 }
 
 .engine-btn {
@@ -454,41 +472,28 @@ function onKeyDown(e: KeyboardEvent) {
   position: relative;
 }
 
-.engine-btn:hover { background: rgba(0, 0, 0, 0.06); }
+.engine-btn:hover { background: var(--glass-btn-hover); }
 
 .engine-icon {
   display: flex;
   align-items: center;
   justify-content: center;
   will-change: transform, opacity;
+  color: var(--glass-icon);
 }
 
 .engine-name {
   font-size: 13px;
-  color: rgba(0, 0, 0, 0.5);
+  color: var(--glass-ink-dim);
   white-space: nowrap;
   pointer-events: none;
   will-change: transform, opacity;
 }
 
-.search-text {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  font-size: 14px;
-  color: white;
+.search-input::placeholder {
+  color: var(--glass-ink);
   opacity: 0.8;
-  white-space: nowrap;
-  pointer-events: none;
-  z-index: 2;
-  transition: opacity 0.3s ease, filter 0.3s ease;
-}
-
-.search-bar.is-hovered .search-text,
-.search-bar.is-focused .search-text {
-  opacity: 0;
-  filter: blur(8px);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
 }
 
 .search-input {
@@ -496,16 +501,21 @@ function onKeyDown(e: KeyboardEvent) {
   height: 100%;
   background: transparent;
   font-size: 16px;
-  color: white;
   text-align: center;
   padding: 0 48px;
   z-index: 1;
   caret-color: transparent;
+  color: var(--glass-ink);
+}
+
+/* 焦点指示由 .search-bar.is-focused 的背景变化承担，输入框自身不再画一圈轮廓 */
+.search-input:focus-visible {
+  outline: none;
 }
 
 .search-bar.is-focused .search-input {
-  color: #1a1a1a;
-  caret-color: #1a1a1a;
+  color: var(--glass-ink-strong);
+  caret-color: var(--glass-ink-strong);
 }
 
 .search-icon-btn {
@@ -522,11 +532,12 @@ function onKeyDown(e: KeyboardEvent) {
   z-index: 3;
   pointer-events: auto;
   transition: background 0.15s;
+  color: var(--glass-ink);
 }
 
 .search-icon-btn:hover { background: rgba(255, 255, 255, 0.15); }
-.search-icon-btn.is-active svg { stroke: #1a1a1a; }
-.search-icon-btn.is-active:hover { background: rgba(0, 0, 0, 0.06); }
+.search-icon-btn.is-active { color: var(--glass-ink-strong); }
+.search-icon-btn.is-active:hover { background: var(--glass-btn-hover); }
 
 /* ---- 引擎列表（从搜索栏内部展开） ---- */
 .engine-list {
@@ -553,12 +564,12 @@ function onKeyDown(e: KeyboardEvent) {
   transition: background 0.12s;
 }
 
-.engine-item:hover { background: rgba(0, 0, 0, 0.06); }
+.engine-item:hover { background: var(--glass-btn-hover); }
 .engine-item.active { color: var(--accent); }
 
-.engine-item-icon { display: flex; align-items: center; }
+.engine-item-icon { display: flex; align-items: center; color: var(--glass-icon); }
 .engine-item-name { flex: 1; }
-.engine-item-key { font-size: 11px; color: var(--ink-ghost); }
+.engine-item-key { font-size: 11px; color: var(--ink-dim); }
 
 @media (max-width: 640px) {
   .search-wrapper { padding: 0 12px; }

@@ -8,6 +8,17 @@
   --ink-ghost: #aaaaaa;
   --border: rgba(0, 0, 0, 0.06);
   --accent: #007aff;
+  /* 搜索栏玻璃（悬于照片背景上，与页面主题联动） */
+  --glass: rgba(255, 255, 255, 0.2);
+  --glass-hover: rgba(255, 255, 255, 0.35);
+  --glass-focus: rgba(255, 255, 255, 0.25);
+  --glass-border: rgba(255, 255, 255, 0.15);
+  --glass-border-focus: rgba(255, 255, 255, 0.3);
+  --glass-ink: #ffffff;
+  --glass-ink-strong: #1a1a1a;
+  --glass-ink-dim: rgba(0, 0, 0, 0.5);
+  --glass-icon: #555555;
+  --glass-btn-hover: rgba(0, 0, 0, 0.06);
   --radius: 12px;
   --blur: 24px;
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
@@ -25,12 +36,32 @@
     --ink-ghost: #666666;
     --border: rgba(255, 255, 255, 0.08);
     --accent: #0a84ff;
+    --glass: rgba(10, 10, 10, 0.35);
+    --glass-hover: rgba(10, 10, 10, 0.5);
+    --glass-focus: rgba(10, 10, 10, 0.45);
+    --glass-border: rgba(255, 255, 255, 0.12);
+    --glass-border-focus: rgba(255, 255, 255, 0.25);
+    --glass-ink: #ffffff;
+    --glass-ink-strong: #f0f0f0;
+    --glass-ink-dim: rgba(255, 255, 255, 0.6);
+    --glass-icon: #c8c8c8;
+    --glass-btn-hover: rgba(255, 255, 255, 0.08);
   }
 }
 
 :root[data-theme="dark"] {
   --bg: #1a1a1a;
   --bg-glass: rgba(30, 30, 30, 0.72);
+  --glass: rgba(10, 10, 10, 0.35);
+  --glass-hover: rgba(10, 10, 10, 0.5);
+  --glass-focus: rgba(10, 10, 10, 0.45);
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --glass-border-focus: rgba(255, 255, 255, 0.25);
+  --glass-ink: #ffffff;
+  --glass-ink-strong: #f0f0f0;
+  --glass-ink-dim: rgba(255, 255, 255, 0.6);
+  --glass-icon: #c8c8c8;
+  --glass-btn-hover: rgba(255, 255, 255, 0.08);
   --bg-overlay: rgba(20, 20, 20, 0.6);
   --bg-hover: rgba(255, 255, 255, 0.06);
   --ink: #f0f0f0;

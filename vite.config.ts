@@ -4,6 +4,9 @@ import https from 'https'
 import http from 'http'
 import iconv from 'iconv-lite'
 
+const UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+
 const SUGGEST_URLS: Record<string, string> = {
   google: 'https://suggestqueries.google.com/complete/search?client=firefox&q=',
   bing: 'https://api.bing.com/osjson.aspx?query=',
@@ -21,8 +24,8 @@ function parseJsonpOrJson(data: string): string {
     // 不是标准 JSON，尝试 JSONP
   }
 
-  // JSONP: callback({...}) 或 callback([...])
-  const match = data.match(/^\w+\s*\((.+)\)\s*;?\s*$/s)
+  // JSONP: callback({...}) 或 callback([...])，回调名可含点（如 window.baidu.sug）
+  const match = data.match(/^[\w$.]+\s*\((.+)\)\s*;?\s*$/s)
   if (match) {
     try {
       JSON.parse(match[1]) // 验证内部是合法 JSON
@@ -56,7 +59,7 @@ function suggestProxy() {
 
         const client = target.startsWith('https') ? https : http
 
-        client.get(target, { headers: { 'User-Agent': 'Mozilla/5.0' } }, (upstream) => {
+        client.get(target, { headers: { 'User-Agent': UA } }, (upstream) => {
           const chunks: Buffer[] = []
           upstream.on('data', (chunk: Buffer) => {
             chunks.push(chunk)

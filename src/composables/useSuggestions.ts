@@ -1,7 +1,9 @@
-import { ref, watch, onUnmounted } from 'vue'
+import { ref, onUnmounted } from 'vue'
 import type { Engine } from '../stores/engines'
 
-const PROXY_URL = import.meta.env.VITE_SUGGEST_PROXY || 'https://focus-suggest.3095697053.workers.dev/suggest'
+const PROXY_URL =
+  import.meta.env.VITE_SUGGEST_PROXY ||
+  (import.meta.env.DEV ? '/api/suggest' : 'https://focus-suggest.3095697053.workers.dev/suggest')
 
 // 跨组件共享的建议缓存（LRU 风格，最多 100 条）
 const suggestionCache = new Map<string, string[]>()
@@ -25,8 +27,8 @@ function parseResponse(data: string): string[] {
     // 不是标准 JSON，尝试 JSONP
   }
 
-  // JSONP: callback({...}) 或 callback([...])
-  const match = data.match(/^\w+\s*\((.+)\)\s*;?\s*$/s)
+  // JSONP: callback({...}) 或 callback([...])，回调名可含点（如 window.baidu.sug）
+  const match = data.match(/^[\w$.]+\s*\((.+)\)\s*;?\s*$/s)
   if (match) {
     try {
       const parsed = JSON.parse(match[1])
@@ -49,7 +51,13 @@ function extractSuggestions(parsed: unknown): string[] {
 
   const obj = parsed as Record<string, unknown>
 
-  // Baidu 格式: { s: [...] }
+  // Baidu 格式: { g: [{ q: string }] }（当前接口）或 { s: [...] }（旧版）
+  if (Array.isArray(obj.g)) {
+    return (obj.g as unknown[])
+      .map((it) => (typeof it === 'string' ? it : (it as Record<string, unknown>)?.q))
+      .filter((s): s is string => typeof s === 'string' && s.length > 0)
+      .slice(0, 6)
+  }
   if (Array.isArray(obj.s)) {
     return (obj.s as unknown[]).filter((s): s is string => typeof s === 'string').slice(0, 6)
   }
@@ -91,9 +99,7 @@ export function useSuggestions() {
     abortCtrl = new AbortController()
     loading.value = true
 
-    const url = PROXY_URL
-      ? `${PROXY_URL}?engine=${engine.id}&q=${encodeURIComponent(q)}`
-      : engine.suggestUrl + encodeURIComponent(q)
+    const url = `${PROXY_URL}?engine=${engine.id}&q=${encodeURIComponent(q)}`
 
     try {
       const res = await fetch(url, { signal: abortCtrl.signal })

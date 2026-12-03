@@ -57,7 +57,8 @@ function onSearchBlur() {
       />
     </div>
     <footer class="footer">
-      <span class="footer-hint">按任意键开始搜索</span>
+      <span class="footer-hint hint-key">按任意键开始搜索</span>
+      <span class="footer-hint hint-tap">点击搜索框开始搜索</span>
     </footer>
   </div>
 </template>
@@ -104,13 +105,22 @@ function onSearchBlur() {
 
 .footer-hint {
   font-size: 12px;
-  color: rgba(255, 255, 255, 0.4);
+  color: rgba(255, 255, 255, 0.75);
   letter-spacing: 0.5px;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+}
+
+.hint-tap { display: none; }
+
+@media (hover: none) {
+  .hint-key { display: none; }
+  .hint-tap { display: inline; }
 }
 
 @media (prefers-color-scheme: dark) {
   .footer-hint {
-    color: rgba(255, 255, 255, 0.3);
+    color: rgba(255, 255, 255, 0.65);
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
   }
 }
 
