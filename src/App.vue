@@ -1,11 +1,21 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { gsap } from 'gsap'
 import SearchBox from './components/SearchBox.vue'
 
 const searchRef = ref<InstanceType<typeof SearchBox>>()
 const searchFocused = ref(false)
 const bgRef = ref<HTMLElement>()
+const bgLoaded = ref(false)
+
+onMounted(() => {
+  // 预加载背景图
+  const img = new Image()
+  img.onload = () => {
+    bgLoaded.value = true
+  }
+  img.src = '/bg.jpg'
+})
 
 function onSearchHover() {
   if (bgRef.value) {
@@ -36,10 +46,19 @@ function onSearchBlur() {
 
 <template>
   <div class="focus-app">
-    <div ref="bgRef" class="bg"></div>
+    <div ref="bgRef" class="bg" :class="{ 'bg--loaded': bgLoaded }"></div>
     <div class="main">
-      <SearchBox ref="searchRef" @hover="onSearchHover" @leave="onSearchLeave" @focus="onSearchFocus" @blur="onSearchBlur" />
+      <SearchBox
+        ref="searchRef"
+        @hover="onSearchHover"
+        @leave="onSearchLeave"
+        @focus="onSearchFocus"
+        @blur="onSearchBlur"
+      />
     </div>
+    <footer class="footer">
+      <span class="footer-hint">按任意键开始搜索</span>
+    </footer>
   </div>
 </template>
 
@@ -57,6 +76,12 @@ function onSearchBlur() {
   background: var(--bg) url('/bg.jpg') center / cover no-repeat;
   transform-origin: center;
   will-change: transform, filter;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+.bg.bg--loaded {
+  opacity: 1;
 }
 
 .main {
@@ -66,5 +91,32 @@ function onSearchBlur() {
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.footer {
+  position: absolute;
+  bottom: 24px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  pointer-events: none;
+}
+
+.footer-hint {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.4);
+  letter-spacing: 0.5px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .footer-hint {
+    color: rgba(255, 255, 255, 0.3);
+  }
+}
+
+@media (max-width: 640px) {
+  .footer {
+    bottom: 16px;
+  }
 }
 </style>

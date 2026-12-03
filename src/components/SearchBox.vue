@@ -1,15 +1,16 @@
 <script setup lang="ts">
 import { ref, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { gsap } from 'gsap'
-import { useEngines } from '../stores/engines'
+import { useEnginesStore } from '../stores/engines'
+import { useSuggestions } from '../composables/useSuggestions'
+import SearchSuggestions from './SearchSuggestions.vue'
 
 const emit = defineEmits<{ focus: []; blur: []; hover: []; leave: [] }>()
-const { getIcon, engines, setActive, activeId, activeEngine } = useEngines()
 
-const PROXY_URL = import.meta.env.VITE_SUGGEST_PROXY || 'https://focus-suggest.3095697053.workers.dev/suggest'
+const store = useEnginesStore()
+const { suggestions, debouncedFetch, clear: clearSuggestions } = useSuggestions()
 
 const query = ref('')
-const suggestions = ref<string[]>([])
 const selectedIndex = ref(-1)
 const inputRef = ref<HTMLInputElement>()
 const barRef = ref<HTMLElement>()
@@ -18,48 +19,16 @@ const isFocused = ref(false)
 const isHovered = ref(false)
 const showEngineList = ref(false)
 
-let focusTimeline: gsap.core.Timeline | null = null
-let isAnimating = false
 let isSwitching = false
-let debounceTimer: ReturnType<typeof setTimeout> | null = null
-let abortCtrl: AbortController | null = null
+let expandTl: gsap.core.Timeline | null = null
 
+// 搜索词变化时获取建议
 watch(query, (q) => {
   selectedIndex.value = -1
-  if (debounceTimer) clearTimeout(debounceTimer)
-  if (!q.trim()) { suggestions.value = []; return }
-  debounceTimer = setTimeout(() => fetchSuggestions(q), 300)
+  debouncedFetch(q, store.activeEngine)
 })
 
-async function fetchSuggestions(q: string) {
-  const engine = activeEngine.value
-  if (!engine.suggestUrl) { suggestions.value = []; return }
-
-  abortCtrl?.abort()
-  abortCtrl = new AbortController()
-
-  const url = PROXY_URL
-    ? `${PROXY_URL}?engine=${engine.id}&q=${encodeURIComponent(q)}`
-    : engine.suggestUrl + encodeURIComponent(q)
-
-  try {
-    const res = await fetch(url, { signal: abortCtrl.signal })
-    if (!res.ok) { suggestions.value = []; return }
-    const data = await res.json()
-    if (Array.isArray(data) && Array.isArray(data[1])) {
-      suggestions.value = data[1].slice(0, 6)
-    } else if (data.s && Array.isArray(data.s)) {
-      suggestions.value = data.s.slice(0, 6)
-    } else if (data.result && data.result.tag && Array.isArray(data.result.tag)) {
-      suggestions.value = data.result.tag.map((t: any) => t.value || t.term).slice(0, 6)
-    } else {
-      suggestions.value = []
-    }
-  } catch {
-    suggestions.value = []
-  }
-}
-
+// ---- 点击外部关闭 ----
 function handleClickOutside(e: MouseEvent) {
   if (!isFocused.value) return
   if (wrapperRef.value && !wrapperRef.value.contains(e.target as Node)) {
@@ -67,8 +36,9 @@ function handleClickOutside(e: MouseEvent) {
   }
 }
 
+// ---- 全局键盘监听 ----
 function handleGlobalKey(e: KeyboardEvent) {
-  if (isFocused.value || isAnimating) return
+  if (isFocused.value) return
   if (e.key === 'Escape') return
   if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
     const tag = (e.target as HTMLElement)?.tagName
@@ -94,16 +64,16 @@ onUnmounted(() => {
   document.removeEventListener('keydown', handleGlobalEsc)
 })
 
+// ---- 聚焦 / 失焦 ----
 function doFocus() {
-  if (isFocused.value || isAnimating) return
+  if (isFocused.value) return
   isFocused.value = true
-  isAnimating = true
   emit('focus')
 
   nextTick(() => {
     inputRef.value?.focus()
     const bar = barRef.value
-    if (!bar) { isAnimating = false; return }
+    if (!bar) return
 
     const engineEl = bar.querySelector('.engine-anim') as HTMLElement
     const engineName = bar.querySelector('.engine-name') as HTMLElement
@@ -111,71 +81,179 @@ function doFocus() {
     gsap.set(engineEl, { x: -20, opacity: 0 })
     if (engineName) gsap.set(engineName, { opacity: 0 })
 
-    const tl = gsap.timeline({ onComplete: () => { isAnimating = false } })
+    const tl = gsap.timeline()
     tl.to(engineEl, { x: 0, opacity: 1, duration: 0.25, ease: 'power2.out' })
     if (engineName) {
       tl.to(engineName, { opacity: 1, duration: 0.2, ease: 'power2.out' }, 0)
       tl.to(engineName, { opacity: 0, duration: 0.3, ease: 'power2.in' }, '+=0.5')
     }
-
-    focusTimeline = tl
   })
 }
 
 function doBlur() {
   isFocused.value = false
   isHovered.value = false
-  isAnimating = false
   query.value = ''
-  suggestions.value = []
+  clearSuggestions()
   selectedIndex.value = -1
-  showEngineList.value = false
   emit('blur')
   inputRef.value?.blur()
 
-  focusTimeline?.kill()
-  focusTimeline = null
+  // 清理动画
+  expandTl?.kill()
+  expandTl = null
 
   const bar = barRef.value
   if (bar) {
     const engineEl = bar.querySelector('.engine-anim') as HTMLElement
     if (engineEl) gsap.set(engineEl, { opacity: 0, x: -20 })
+
+    // 如果引擎列表正在展开，先用 GSAP 收回高度，再移除 DOM
+    if (showEngineList.value) {
+      const items = bar.querySelectorAll('.engine-item') as NodeListOf<HTMLElement>
+      gsap.killTweensOf(bar)
+      gsap.to(bar, {
+        height: 48,
+        duration: 0.3,
+        ease: 'power3.inOut',
+        onComplete: () => {
+          showEngineList.value = false
+          // 清除 GSAP 内联样式，让 CSS 接管 compact 状态
+          gsap.set(bar, { clearProps: 'height' })
+        },
+      })
+      gsap.to(items, {
+        opacity: 0,
+        y: -4,
+        duration: 0.15,
+        ease: 'power2.in',
+        stagger: { each: 0.02, from: 'end' },
+      })
+    } else {
+      showEngineList.value = false
+    }
+  } else {
+    showEngineList.value = false
   }
 }
 
 defineExpose({ doFocus, doBlur, isFocused })
 
+// ---- 搜索 ----
 function onSearch(term?: string) {
   const q = term ?? query.value
   if (!q.trim()) return
-  window.open(activeEngine.value.searchUrl + encodeURIComponent(q), '_blank')
+  window.open(store.activeEngine.searchUrl + encodeURIComponent(q), '_blank')
 }
 
 function selectSuggestion(s: string) {
   query.value = s
-  suggestions.value = []
+  clearSuggestions()
   onSearch(s)
 }
 
+// ---- 引擎列表展开/收起（搜索栏变形） ----
+function toggleEngineList() {
+  if (!isFocused.value) return
+  showEngineList.value ? collapseEngineList() : expandEngineList()
+}
+
+function expandEngineList() {
+  if (showEngineList.value) return
+  showEngineList.value = true
+
+  nextTick(() => {
+    const bar = barRef.value
+    if (!bar) return
+
+    const items = bar.querySelectorAll('.engine-item') as NodeListOf<HTMLElement>
+    gsap.set(items, { opacity: 0, y: 8 })
+
+    expandTl?.kill()
+    expandTl = gsap.timeline()
+      .to(bar, {
+        height: 48 + store.engines.length * 44 + 12,
+        borderRadius: 24,
+        duration: 0.35,
+        ease: 'power3.out',
+      })
+      .to(items, {
+        opacity: 1,
+        y: 0,
+        duration: 0.25,
+        ease: 'power2.out',
+        stagger: 0.04,
+      }, '-=0.15')
+  })
+}
+
+function collapseEngineList() {
+  if (!showEngineList.value) return
+
+  const bar = barRef.value
+  if (!bar) {
+    showEngineList.value = false
+    return
+  }
+
+  const items = bar.querySelectorAll('.engine-item') as NodeListOf<HTMLElement>
+
+  expandTl?.kill()
+  expandTl = gsap.timeline()
+    .to(items, {
+      opacity: 0,
+      y: -4,
+      duration: 0.15,
+      ease: 'power2.in',
+      stagger: { each: 0.02, from: 'end' },
+    })
+    .to(bar, {
+      height: 48,
+      borderRadius: 24,
+      duration: 0.3,
+      ease: 'power3.inOut',
+      onComplete: () => {
+        showEngineList.value = false
+        // 清除 GSAP 内联样式，让 CSS 接管
+        gsap.set(bar, { clearProps: 'height' })
+      },
+    }, '-=0.05')
+}
+
+// ---- 引擎切换（原地替换动画） ----
 function switchEngine(id: string) {
   if (isSwitching) return
   const bar = barRef.value
-  if (!bar) { setActive(id); showEngineList.value = false; return }
+  if (!bar) {
+    store.setActive(id)
+    collapseEngineList()
+    return
+  }
 
   const engineIcon = bar.querySelector('.engine-icon') as HTMLElement
   const engineName = bar.querySelector('.engine-name') as HTMLElement
-  if (!engineIcon) { setActive(id); showEngineList.value = false; return }
+  if (!engineIcon) {
+    store.setActive(id)
+    collapseEngineList()
+    return
+  }
 
   isSwitching = true
 
   gsap.to([engineIcon, engineName], {
-    y: -12, opacity: 0, duration: 0.15, ease: 'power2.in',
+    y: -12,
+    opacity: 0,
+    duration: 0.15,
+    ease: 'power2.in',
     onComplete: () => {
-      setActive(id)
+      store.setActive(id)
       nextTick(() => {
         gsap.set([engineIcon, engineName], { y: 12, opacity: 0 })
         gsap.to([engineIcon, engineName], {
-          y: 0, opacity: 1, duration: 0.2, ease: 'power2.out',
+          y: 0,
+          opacity: 1,
+          duration: 0.2,
+          ease: 'power2.out',
           onComplete: () => {
             isSwitching = false
             gsap.to(engineName, { opacity: 0, duration: 0.3, ease: 'power2.in', delay: 0.5 })
@@ -185,21 +263,20 @@ function switchEngine(id: string) {
     },
   })
 
-  showEngineList.value = false
+  collapseEngineList()
 }
 
-function toggleEngineList() {
-  showEngineList.value = !showEngineList.value
-}
-
+// ---- 键盘导航 ----
 function onKeyDown(e: KeyboardEvent) {
   if (e.key === 'ArrowDown') {
     e.preventDefault()
+    if (showEngineList.value) return
     if (suggestions.value.length > 0) {
       selectedIndex.value = Math.min(selectedIndex.value + 1, suggestions.value.length - 1)
     }
   } else if (e.key === 'ArrowUp') {
     e.preventDefault()
+    if (showEngineList.value) return
     selectedIndex.value = Math.max(selectedIndex.value - 1, -1)
   } else if (e.key === 'Enter') {
     e.preventDefault()
@@ -209,8 +286,10 @@ function onKeyDown(e: KeyboardEvent) {
       onSearch()
     }
   } else if (e.key === 'Escape') {
-    if (suggestions.value.length > 0) {
-      suggestions.value = []
+    if (showEngineList.value) {
+      collapseEngineList()
+    } else if (suggestions.value.length > 0) {
+      clearSuggestions()
       selectedIndex.value = -1
     } else {
       doBlur()
@@ -218,7 +297,7 @@ function onKeyDown(e: KeyboardEvent) {
   } else if (e.altKey && e.key >= '1' && e.key <= '9') {
     e.preventDefault()
     const i = parseInt(e.key) - 1
-    if (i < engines.value.length) switchEngine(engines.value[i].id)
+    if (i < store.engines.length) switchEngine(store.engines[i].id)
   }
 }
 </script>
@@ -228,77 +307,68 @@ function onKeyDown(e: KeyboardEvent) {
     <div
       ref="barRef"
       class="search-bar"
-      :class="{ 'is-focused': isFocused, 'is-hovered': isHovered }"
+      :class="{
+        'is-focused': isFocused,
+        'is-hovered': isHovered,
+        'is-expanded': showEngineList,
+      }"
       @click="doFocus"
       @mouseenter="isHovered = true; emit('hover')"
       @mouseleave="isHovered = false; emit('leave')"
     >
-      <!-- Engine icon + name -->
-      <div class="engine-anim">
-        <button class="engine-btn" :title="activeEngine.name" @click.stop="toggleEngineList">
-          <div class="engine-icon" v-html="getIcon(activeEngine.id)"></div>
+      <!-- 搜索行：始终在顶部 -->
+      <div class="search-row">
+        <!-- Engine icon + name -->
+        <div class="engine-anim">
+          <button class="engine-btn" :title="store.activeEngine.name" @click.stop="toggleEngineList">
+            <div class="engine-icon" v-html="store.getIcon(store.activeEngine.id)"></div>
+          </button>
+          <span class="engine-name">{{ store.activeEngine.name }}</span>
+        </div>
+
+        <span class="search-text">搜索</span>
+
+        <input
+          ref="inputRef"
+          v-model="query"
+          class="search-input"
+          role="combobox"
+          :aria-expanded="suggestions.length > 0"
+          aria-haspopup="listbox"
+          @keydown="onKeyDown"
+        />
+
+        <button class="search-icon-btn" :class="{ 'is-active': isHovered || isFocused }" @click.stop="onSearch()">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="white" stroke-width="2" stroke-linecap="round">
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
         </button>
-        <span class="engine-name">{{ activeEngine.name }}</span>
       </div>
 
-      <span class="search-text">搜索</span>
-
-      <input
-        ref="inputRef"
-        v-model="query"
-        class="search-input"
-        role="combobox"
-        :aria-expanded="suggestions.length > 0"
-        aria-haspopup="listbox"
-        @keydown="onKeyDown"
-      />
-
-      <button class="search-icon-btn" :class="{ 'is-active': isHovered || isFocused }" @click.stop="onSearch()">
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="white" stroke-width="2" stroke-linecap="round">
-          <circle cx="11" cy="11" r="8" />
-          <line x1="21" y1="21" x2="16.65" y2="16.65" />
-        </svg>
-      </button>
-    </div>
-
-    <!-- Engine list dropdown -->
-    <Transition name="dropdown">
-      <div v-if="showEngineList && isFocused" class="engine-list glass">
+      <!-- 引擎列表：从搜索栏内部展开 -->
+      <div v-if="showEngineList" class="engine-list">
         <button
-          v-for="(eng, i) in engines"
+          v-for="(eng, i) in store.engines"
           :key="eng.id"
           class="engine-item"
-          :class="{ active: eng.id === activeId }"
-          @click="switchEngine(eng.id)"
+          :class="{ active: eng.id === store.activeId }"
+          @click.stop="switchEngine(eng.id)"
         >
-          <span class="engine-item-icon" v-html="getIcon(eng.id)"></span>
+          <span class="engine-item-icon" v-html="store.getIcon(eng.id)"></span>
           <span class="engine-item-name">{{ eng.name }}</span>
           <span class="engine-item-key">Alt+{{ i + 1 }}</span>
         </button>
       </div>
-    </Transition>
+    </div>
 
-    <!-- Suggestions dropdown -->
-    <Transition name="dropdown">
-      <div v-if="suggestions.length > 0 && isFocused && !showEngineList" class="suggestions glass" role="listbox">
-        <button
-          v-for="(s, i) in suggestions"
-          :key="i"
-          class="suggestion-item"
-          :class="{ selected: i === selectedIndex }"
-          role="option"
-          :aria-selected="i === selectedIndex"
-          @click="selectSuggestion(s)"
-          @mouseenter="selectedIndex = i"
-        >
-          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-            <circle cx="11" cy="11" r="8" />
-            <line x1="21" y1="21" x2="16.65" y2="16.65" />
-          </svg>
-          <span>{{ s }}</span>
-        </button>
-      </div>
-    </Transition>
+    <!-- Suggestions dropdown（仍在外部） -->
+    <SearchSuggestions
+      :suggestions="isFocused && !showEngineList ? suggestions : []"
+      :selected-index="selectedIndex"
+      @select="selectSuggestion"
+      @update:selected-index="(i) => (selectedIndex = i)"
+    />
   </div>
 </template>
 
@@ -310,8 +380,10 @@ function onKeyDown(e: KeyboardEvent) {
   align-items: center;
   width: 100%;
   max-width: 600px;
+  padding: 0 16px;
 }
 
+/* ---- 搜索栏主体 ---- */
 .search-bar {
   position: relative;
   width: 200px;
@@ -323,8 +395,8 @@ function onKeyDown(e: KeyboardEvent) {
   border: 0.5px solid rgba(255, 255, 255, 0.15);
   cursor: text;
   overflow: hidden;
-  transition: width 0.4s var(--ease), height 0.4s var(--ease), border-radius 0.4s var(--ease),
-    background 0.3s var(--ease), border-color 0.3s var(--ease);
+  /* 仅对非变形属性用 CSS transition，高度/圆角交给 GSAP */
+  transition: width 0.4s var(--ease), background 0.3s var(--ease), border-color 0.3s var(--ease);
 }
 
 .search-bar.is-hovered {
@@ -340,6 +412,22 @@ function onKeyDown(e: KeyboardEvent) {
   border-radius: 24px;
   background: rgba(255, 255, 255, 0.25);
   border-color: rgba(255, 255, 255, 0.3);
+}
+
+/* ---- 搜索行（固定在顶部） ---- */
+.search-row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 48px;
+  display: flex;
+  align-items: center;
+}
+
+/* compact 状态：搜索行跟随 bar 高度 */
+.search-bar:not(.is-hovered):not(.is-focused) .search-row {
+  height: 40px;
 }
 
 .engine-anim {
@@ -415,14 +503,10 @@ function onKeyDown(e: KeyboardEvent) {
   caret-color: transparent;
 }
 
-.search-input::placeholder { color: rgba(255, 255, 255, 0.4); }
-
 .search-bar.is-focused .search-input {
   color: #1a1a1a;
   caret-color: #1a1a1a;
 }
-
-.search-bar.is-focused .search-input::placeholder { color: rgba(0, 0, 0, 0.3); }
 
 .search-icon-btn {
   position: absolute;
@@ -441,20 +525,19 @@ function onKeyDown(e: KeyboardEvent) {
 }
 
 .search-icon-btn:hover { background: rgba(255, 255, 255, 0.15); }
-.search-icon-btn.is-active { stroke: #1a1a1a; }
-.search-icon-btn.is-active:hover { background: rgba(0, 0, 0, 0.06); }
 .search-icon-btn.is-active svg { stroke: #1a1a1a; }
+.search-icon-btn.is-active:hover { background: rgba(0, 0, 0, 0.06); }
 
-/* Engine list */
+/* ---- 引擎列表（从搜索栏内部展开） ---- */
 .engine-list {
   position: absolute;
-  top: calc(100% + 8px);
+  top: 48px;
   left: 0;
   right: 0;
-  border-radius: var(--radius);
-  padding: 6px;
-  max-height: 300px;
-  overflow-y: auto;
+  padding: 2px 8px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .engine-item {
@@ -463,48 +546,22 @@ function onKeyDown(e: KeyboardEvent) {
   gap: 10px;
   width: 100%;
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: 12px;
   font-size: 14px;
-  transition: background 0.1s;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: background 0.12s;
 }
 
-.engine-item:hover { background: var(--bg-hover); }
-.engine-item.active { background: rgba(0, 122, 255, 0.08); color: var(--accent); }
+.engine-item:hover { background: rgba(0, 0, 0, 0.06); }
+.engine-item.active { color: var(--accent); }
 
 .engine-item-icon { display: flex; align-items: center; }
 .engine-item-name { flex: 1; }
 .engine-item-key { font-size: 11px; color: var(--ink-ghost); }
 
-/* Suggestions */
-.suggestions {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  right: 0;
-  border-radius: var(--radius);
-  padding: 6px;
+@media (max-width: 640px) {
+  .search-wrapper { padding: 0 12px; }
+  .search-bar { width: 160px; }
 }
-
-.suggestion-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 8px 12px;
-  border-radius: 8px;
-  font-size: 14px;
-  color: var(--ink-dim);
-  transition: background 0.1s;
-}
-
-.suggestion-item:hover,
-.suggestion-item.selected {
-  background: var(--bg-hover);
-  color: var(--ink);
-}
-
-.dropdown-enter-active { transition: all 0.2s var(--ease); }
-.dropdown-leave-active { transition: all 0.15s ease; }
-.dropdown-enter-from { opacity: 0; transform: translateY(-8px); }
-.dropdown-leave-to { opacity: 0; transform: translateY(-4px); }
 </style>

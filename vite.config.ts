@@ -11,11 +11,36 @@ const SUGGEST_URLS: Record<string, string> = {
   bilibili: 'https://s.search.bilibili.com/main/suggest?term=',
 }
 
+/** 健壮的 JSONP / JSON 解析 */
+function parseJsonpOrJson(data: string): string {
+  // 尝试直接 JSON 解析（验证是合法 JSON）
+  try {
+    JSON.parse(data)
+    return data
+  } catch {
+    // 不是标准 JSON，尝试 JSONP
+  }
+
+  // JSONP: callback({...}) 或 callback([...])
+  const match = data.match(/^\w+\s*\((.+)\)\s*;?\s*$/s)
+  if (match) {
+    try {
+      JSON.parse(match[1]) // 验证内部是合法 JSON
+      return match[1]
+    } catch {
+      // JSONP 内部不是合法 JSON
+    }
+  }
+
+  // 兜底：返回原始数据
+  return data
+}
+
 function suggestProxy() {
   return {
     name: 'suggest-proxy',
-    configureServer(server: any) {
-      server.middlewares.use('/api/suggest', (req: any, res: any) => {
+    configureServer(server: { middlewares: { use: (path: string, handler: (req: { url?: string; headers: Record<string, string | string[] | undefined> }, res: { writeHead: (code: number, headers?: Record<string, string>) => void; end: (body: string) => void }) => void) => void } }) {
+      server.middlewares.use('/api/suggest', (req, res) => {
         const url = new URL(req.url || '/', `http://${req.headers.host}`)
         const engine = url.searchParams.get('engine')
         const q = url.searchParams.get('q')
@@ -33,7 +58,9 @@ function suggestProxy() {
 
         client.get(target, { headers: { 'User-Agent': 'Mozilla/5.0' } }, (upstream) => {
           const chunks: Buffer[] = []
-          upstream.on('data', (chunk: Buffer) => { chunks.push(chunk) })
+          upstream.on('data', (chunk: Buffer) => {
+            chunks.push(chunk)
+          })
           upstream.on('end', () => {
             const buf = Buffer.concat(chunks)
             const contentType = upstream.headers['content-type'] || ''
@@ -44,11 +71,8 @@ function suggestProxy() {
               data = buf.toString('utf-8')
             }
 
-            const jsonpStart = data.indexOf('(')
-            const jsonpEnd = data.lastIndexOf(')')
-            if (jsonpStart !== -1 && jsonpEnd > jsonpStart) {
-              data = data.slice(jsonpStart + 1, jsonpEnd)
-            }
+            // 使用健壮的 JSONP 解析
+            data = parseJsonpOrJson(data)
 
             res.writeHead(200, {
               'Content-Type': 'application/json; charset=utf-8',

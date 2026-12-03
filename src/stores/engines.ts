@@ -1,4 +1,5 @@
 import { ref, computed } from 'vue'
+import { defineStore } from 'pinia'
 
 export interface Engine {
   id: string
@@ -64,29 +65,34 @@ function loadOrder(): Engine[] {
   }
 }
 
-const engines = ref<Engine[]>(loadOrder())
-const activeId = ref(localStorage.getItem(ACTIVE_KEY) || 'google')
+export const useEnginesStore = defineStore('engines', () => {
+  const engines = ref<Engine[]>(loadOrder())
+  const activeId = ref(localStorage.getItem(ACTIVE_KEY) || 'google')
 
-const activeEngine = computed(() => engines.value.find((e) => e.id === activeId.value) || engines.value[0])
-const activeIndex = computed(() => engines.value.findIndex((e) => e.id === activeId.value))
+  const activeEngine = computed(() => engines.value.find((e) => e.id === activeId.value) || engines.value[0])
+  const activeIndex = computed(() => engines.value.findIndex((e) => e.id === activeId.value))
 
-function setActive(id: string) {
-  activeId.value = id
-  localStorage.setItem(ACTIVE_KEY, id)
-}
+  function setActive(id: string) {
+    activeId.value = id
+    localStorage.setItem(ACTIVE_KEY, id)
+  }
 
-function setActiveByIndex(i: number) {
-  if (i >= 0 && i < engines.value.length) setActive(engines.value[i].id)
-}
+  function setActiveByIndex(i: number) {
+    if (i >= 0 && i < engines.value.length) setActive(engines.value[i].id)
+  }
 
-function getIcon(id: string): string {
-  return engineIcons[id] || ''
-}
+  function getIcon(id: string): string {
+    return engineIcons[id] || ''
+  }
 
-function saveOrder() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(engines.value.map((e) => e.id)))
-}
+  function saveOrder() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(engines.value.map((e) => e.id)))
+  }
 
-export function useEngines() {
   return { engines, activeEngine, activeId, activeIndex, setActive, setActiveByIndex, getIcon, saveOrder }
+})
+
+/** @deprecated 使用 useEnginesStore 代替 */
+export function useEngines() {
+  return useEnginesStore()
 }
