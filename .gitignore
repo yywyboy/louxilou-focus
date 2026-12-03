@@ -32,3 +32,4 @@ npm-debug.log*
 # Cache
 .eslintcache
 .wrangler/
+.playwright-cli/
