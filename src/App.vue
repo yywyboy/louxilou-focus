@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { gsap } from 'gsap'
 import SearchBox from './components/SearchBox.vue'
 import ShortcutGrid from './components/ShortcutGrid.vue'
@@ -21,7 +21,26 @@ onMounted(() => {
     bgLoaded.value = true
   }
   img.src = '/bg.png'
+  window.visualViewport?.addEventListener('resize', syncMobileViewport)
+  window.visualViewport?.addEventListener('scroll', syncMobileViewport)
 })
+
+onUnmounted(() => {
+  window.visualViewport?.removeEventListener('resize', syncMobileViewport)
+  window.visualViewport?.removeEventListener('scroll', syncMobileViewport)
+})
+
+/** 移动端：跟随软键盘可视区，把快捷方式区裁到键盘之上，避免被键盘挤压。
+ *  不测量动画中的网格，改用稳定锚点（舞台顶 + 栏高48 + 间距64）推算，任何时刻调用都正确。 */
+function syncMobileViewport() {
+  if (!window.matchMedia('(max-width: 640px)').matches) return
+  const vv = window.visualViewport
+  const stage = document.querySelector<HTMLElement>('.center-stage')
+  const grid = document.querySelector<HTMLElement>('.shortcut-grid')
+  if (!vv || !stage || !grid) return
+  const gridTop = stage.getBoundingClientRect().top + 112
+  grid.style.maxHeight = `${Math.max(160, vv.height - gridTop - 12)}px`
+}
 
 const bgStyle = computed(() => {
   if (settings.wallpaperMode === 'pure') {
@@ -67,6 +86,7 @@ function onSearchFocus() {
   if (bgRef.value && isPhotoBg.value) {
     gsap.to(bgRef.value, { scale: 1.05, filter: 'blur(8px)', duration: 0.6, ease: 'power2.out', overwrite: 'auto' })
   }
+  requestAnimationFrame(syncMobileViewport)
 }
 
 function onSearchBlur() {
@@ -74,6 +94,7 @@ function onSearchBlur() {
   if (bgRef.value && isPhotoBg.value) {
     gsap.to(bgRef.value, { scale: 1, filter: 'blur(0px)', duration: 0.4, ease: 'power2.out', overwrite: 'auto' })
   }
+  requestAnimationFrame(syncMobileViewport)
 }
 </script>
 
@@ -225,6 +246,7 @@ function onSearchBlur() {
     transform: translateY(16px);
     transition:
       height 0.45s var(--ease),
+      max-height 0.25s ease,
       opacity 0.35s ease,
       transform 0.45s var(--ease),
       visibility 0s 0.45s;
@@ -240,6 +262,7 @@ function onSearchBlur() {
     transform: none;
     transition:
       height 0.45s var(--ease),
+      max-height 0.25s ease,
       opacity 0.35s ease,
       transform 0.45s var(--ease),
       visibility 0s;
