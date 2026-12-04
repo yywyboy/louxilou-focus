@@ -102,6 +102,7 @@ function onImgError(e: Event) {
     v-if="settings.shortcutMode !== 'off'"
     ref="gridRef"
     class="shortcut-grid"
+    @mousedown.stop
     @mousemove="onDockMove"
     @mouseleave="onDockLeave"
   >
@@ -301,7 +302,7 @@ function onImgError(e: Event) {
   font-weight: 700;
   /* 与标签同款配色：主题文字色 + 主题光晕，任何亮度下都可读 */
   color: var(--ink);
-  text-shadow: 0 0 3px var(--bg), 0 0 8px var(--bg), 0 1px 2px var(--bg);
+  text-shadow: 0 1px 2px var(--bg), 0 0 4px var(--bg);
 }
 
 .shortcut-icon--add {
@@ -316,8 +317,8 @@ function onImgError(e: Event) {
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--ink);
-  /* 照片背景上文字随主题描一圈光晕：亮色配白晕、暗色配黑晕，任何壁纸下都可读 */
-  text-shadow: 0 0 3px var(--bg), 0 0 8px var(--bg), 0 1px 2px var(--bg);
+  /* 照片背景上文字描一圈浅光晕保证可读，收敛幅度避免白雾感 */
+  text-shadow: 0 1px 2px var(--bg), 0 0 4px var(--bg);
 }
 
 .modal-backdrop {

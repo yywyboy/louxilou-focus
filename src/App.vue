@@ -52,27 +52,27 @@ const isPhotoBg = computed(
 
 function onSearchHover() {
   if (bgRef.value && isPhotoBg.value) {
-    gsap.to(bgRef.value, { scale: 1.05, duration: 0.6, ease: 'power2.out' })
+    gsap.to(bgRef.value, { scale: 1.05, duration: 0.6, ease: 'power2.out', overwrite: 'auto' })
   }
 }
 
 function onSearchLeave() {
   if (!searchFocused.value && bgRef.value && isPhotoBg.value) {
-    gsap.to(bgRef.value, { scale: 1, filter: 'blur(0px)', duration: 0.4, ease: 'power2.out' })
+    gsap.to(bgRef.value, { scale: 1, filter: 'blur(0px)', duration: 0.4, ease: 'power2.out', overwrite: 'auto' })
   }
 }
 
 function onSearchFocus() {
   searchFocused.value = true
   if (bgRef.value && isPhotoBg.value) {
-    gsap.to(bgRef.value, { scale: 1.05, filter: 'blur(8px)', duration: 0.6, ease: 'power2.out' })
+    gsap.to(bgRef.value, { scale: 1.05, filter: 'blur(8px)', duration: 0.6, ease: 'power2.out', overwrite: 'auto' })
   }
 }
 
 function onSearchBlur() {
   searchFocused.value = false
   if (bgRef.value && isPhotoBg.value) {
-    gsap.to(bgRef.value, { scale: 1, filter: 'blur(0px)', duration: 0.4, ease: 'power2.out' })
+    gsap.to(bgRef.value, { scale: 1, filter: 'blur(0px)', duration: 0.4, ease: 'power2.out', overwrite: 'auto' })
   }
 }
 </script>
