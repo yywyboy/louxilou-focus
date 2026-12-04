@@ -210,7 +210,7 @@ function onSearchBlur() {
 
   .focus-app.is-searching .search-wrapper,
   .focus-app.shortcut-always .search-wrapper {
-    margin-bottom: 8px;
+    margin-bottom: 22px;
   }
 
   /* ShortcutGrid 是多根组件（含 Teleport），父作用域样式需 :deep 才能命中 */

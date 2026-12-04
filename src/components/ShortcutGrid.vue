@@ -9,8 +9,9 @@ const newName = ref('')
 const newUrl = ref('')
 const gridRef = ref<HTMLElement>()
 
-// ---- Dock 栏放大（桌面悬停设备）----
-const hoverable = typeof window !== 'undefined' && window.matchMedia('(hover: hover)').matches
+// ---- Dock 栏放大（仅宽屏 + 悬停设备；移动端布局禁用）----
+const dockMql =
+  typeof window !== 'undefined' ? window.matchMedia('(hover: hover) and (min-width: 641px)') : null
 
 interface DockItem {
   el: HTMLElement
@@ -30,7 +31,7 @@ function cacheDockItems() {
 }
 
 function onDockMove(e: MouseEvent) {
-  if (!hoverable) return
+  if (!dockMql?.matches) return
   const root = gridRef.value
   if (!root) return
   if (!dockItems.length) cacheDockItems()
@@ -39,14 +40,14 @@ function onDockMove(e: MouseEvent) {
   for (const it of dockItems) {
     const center = rootTop + it.top + it.h / 2 - root.scrollTop
     const edgeDist = Math.abs(y - center) - it.h / 2
-    const t = edgeDist <= 0 ? 1 : Math.max(0, 1 - edgeDist / 260)
+    const t = edgeDist <= 0 ? 1 : Math.max(0, 1 - edgeDist / 280)
     if (t <= 0) {
       if (it.el.style.transform) it.el.style.transform = ''
       continue
     }
     // 靠近的图标放大，并向远离光标方向推开邻居（Dock 手感）
-    const scale = 1 + 0.5 * t
-    const shift = (center - y) * 0.16 * t
+    const scale = 1 + 0.75 * t
+    const shift = (center - y) * 0.22 * t
     it.el.style.transform = `translateY(${shift.toFixed(1)}px) scale(${scale.toFixed(3)})`
   }
 }
@@ -178,12 +179,13 @@ function onImgError(e: Event) {
   max-height: 88vh;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 6px;
+  /* 上下留足余量：放大/推开时首尾图标不被视窗边缘裁切 */
+  padding: 72px 6px;
   z-index: 10;
   scrollbar-width: none;
   /* 裁切边缘柔化：内容滚动至视窗边缘时渐隐 */
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18px, #000 calc(100% - 24px), transparent 100%);
-  mask-image: linear-gradient(to bottom, transparent 0, #000 18px, #000 calc(100% - 24px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 12px, #000 calc(100% - 24px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 12px, #000 calc(100% - 24px), transparent 100%);
 }
 
 .shortcut-item {
@@ -199,12 +201,7 @@ function onImgError(e: Event) {
   transition: background-color 0.2s ease, transform 0.2s ease;
 }
 
-.shortcut-item:hover {
-  background: var(--glass-hover);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  transform: translateY(-2px);
-}
+
 
 @media (max-width: 640px) {
   /* 移动端：跟随搜索栏的三列网格 */
@@ -257,7 +254,6 @@ function onImgError(e: Event) {
   background:
     linear-gradient(165deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0) 52%),
     color-mix(in srgb, var(--bg-glass) 38%, transparent);
-  border: 1px solid rgba(255, 255, 255, 0.28);
   backdrop-filter: blur(10px) saturate(140%);
   -webkit-backdrop-filter: blur(10px) saturate(140%);
   display: flex;
