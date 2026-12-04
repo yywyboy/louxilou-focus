@@ -26,7 +26,7 @@
 ```
 louxilou-focus/
 ├── public/
-│   └── bg.jpg                     # 页面背景图
+│   └── bg.png                     # 页面背景图
 ├── src/
 │   ├── main.ts                    # 应用入口
 │   ├── App.vue                    # 根组件，背景聚焦动效

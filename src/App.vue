@@ -19,7 +19,7 @@ onMounted(() => {
   img.onload = () => {
     bgLoaded.value = true
   }
-  img.src = '/bg.jpg'
+  img.src = '/bg.png'
 })
 
 const bgStyle = computed(() => {
@@ -111,15 +111,6 @@ function onSearchBlur() {
 
     <main class="main">
       <div class="center-stage">
-        <div class="brand-logo" aria-label="Google 风格搜索页">
-          <span class="g-blue">G</span>
-          <span class="g-red">o</span>
-          <span class="g-yellow">o</span>
-          <span class="g-blue">g</span>
-          <span class="g-green">l</span>
-          <span class="g-red">e</span>
-        </div>
-
         <SearchBox
           ref="searchRef"
           @hover="onSearchHover"
@@ -168,7 +159,7 @@ function onSearchBlur() {
 }
 
 .bg.bg--photo {
-  background: var(--bg) url('/bg.jpg') center / cover no-repeat;
+  background: var(--bg) url('/bg.png') center / cover no-repeat;
 }
 
 .bg.bg--loaded {
@@ -222,30 +213,6 @@ function onSearchBlur() {
   align-items: center;
   width: 100%;
   max-width: 680px;
-}
-
-.brand-logo {
-  font-family: 'Product Sans', 'SF Pro Display', -apple-system, BlinkMacSystemFont, sans-serif;
-  font-size: clamp(44px, 8vw, 76px);
-  font-weight: 600;
-  letter-spacing: -2px;
-  line-height: 1;
-  margin-bottom: 28px;
-  user-select: none;
-  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.14);
-}
-
-.g-blue {
-  color: #4285f4;
-}
-.g-red {
-  color: #ea4335;
-}
-.g-yellow {
-  color: #fbbc05;
-}
-.g-green {
-  color: #34a853;
 }
 
 .footer {
