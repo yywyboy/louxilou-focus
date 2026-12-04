@@ -1,8 +1,14 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { useSettingsStore } from '../stores/settings'
+import { useSettingsStore, type Shortcut } from '../stores/settings'
 
 const settings = useSettingsStore()
+
+/** 固定在区域开头的快捷方式：始终置顶、不可移除 */
+const pinnedShortcuts: Shortcut[] = [
+  { id: 'pinned-louxilou', name: '楼西楼 louxilou', url: 'https://louxilou.com.cn/' },
+  { id: 'pinned-louxilou-radio', name: '楼西楼 louxilou radio', url: 'https://radio.louxilou.com.cn/' },
+]
 
 const showAddModal = ref(false)
 const newName = ref('')
@@ -106,6 +112,21 @@ function onImgError(e: Event) {
     @mousemove="onDockMove"
     @mouseleave="onDockLeave"
   >
+    <a
+      v-for="item in pinnedShortcuts"
+      :key="item.id"
+      class="shortcut-item"
+      :href="item.url"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      <div class="shortcut-icon">
+        <img :src="getFavicon(item.url)" :alt="item.name" @error="onImgError" />
+        <span class="shortcut-fallback">{{ getInitial(item.name) }}</span>
+      </div>
+      <span class="shortcut-name">{{ item.name }}</span>
+    </a>
+
     <a
       v-for="item in settings.shortcuts"
       :key="item.id"
