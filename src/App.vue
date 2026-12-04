@@ -210,6 +210,19 @@ function onSearchBlur() {
   max-width: 680px;
 }
 
+/* 快捷方式容器统一过渡 */
+.center-stage :deep(.shortcut-grid) {
+  transition: opacity 0.35s ease, transform 0.4s var(--ease), visibility 0s 0.4s;
+}
+
+/* 引擎弹层打开时快捷方式让位，避免透层干扰（全断点） */
+.focus-app.is-searching:has(.engine-pop) :deep(.shortcut-grid) {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(18px);
+  transition: opacity 0.25s ease, transform 0.3s var(--ease), visibility 0s 0.3s;
+}
+
 /* 移动端：快捷入口在上，搜索栏沉到中下部（拇指易达区） */
 @media (max-width: 640px) {
   .main {
@@ -251,14 +264,6 @@ function onSearchBlur() {
 
   .focus-app.is-searching .search-wrapper {
     margin-bottom: 40vh;
-  }
-
-  /* 引擎列表展开时快捷方式让位 */
-  .focus-app.is-searching:has(.engine-list) :deep(.shortcut-grid) {
-    opacity: 0;
-    visibility: hidden;
-    transform: translateY(18px);
-    transition: opacity 0.25s ease, transform 0.3s var(--ease), visibility 0s 0.3s;
   }
 }
 

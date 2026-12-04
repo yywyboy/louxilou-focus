@@ -20,9 +20,9 @@ const wrapperRef = ref<HTMLElement>()
 const isFocused = ref(false)
 const isHovered = ref(false)
 const showEngineList = ref(false)
+const engineCursor = ref(-1)
 
 let isSwitching = false
-let expandTl: gsap.core.Timeline | null = null
 
 // 搜索词变化时获取建议
 watch([query, () => store.activeId], () => {
@@ -121,44 +121,14 @@ function doBlur() {
   query.value = ''
   clearSuggestions()
   selectedIndex.value = -1
+  showEngineList.value = false
   emit('blur')
   inputRef.value?.blur()
-
-  // 清理动画
-  expandTl?.kill()
-  expandTl = null
 
   const bar = barRef.value
   if (bar) {
     const engineEl = bar.querySelector('.engine-anim') as HTMLElement
     if (engineEl) gsap.set(engineEl, { opacity: 0, x: -20 })
-
-    // 如果引擎列表正在展开，先用 GSAP 收回高度，再移除 DOM
-    if (showEngineList.value) {
-      const items = bar.querySelectorAll('.engine-item') as NodeListOf<HTMLElement>
-      gsap.killTweensOf(bar)
-      gsap.to(bar, {
-        height: 48,
-        duration: 0.3,
-        ease: 'power3.inOut',
-        onComplete: () => {
-          showEngineList.value = false
-          // 清除 GSAP 内联样式，让 CSS 接管 compact 状态
-          gsap.set(bar, { clearProps: 'height' })
-        },
-      })
-      gsap.to(items, {
-        opacity: 0,
-        y: -4,
-        duration: 0.15,
-        ease: 'power2.in',
-        stagger: { each: 0.02, from: 'end' },
-      })
-    } else {
-      showEngineList.value = false
-    }
-  } else {
-    showEngineList.value = false
   }
 }
 
@@ -178,76 +148,20 @@ function selectSuggestion(s: string) {
   onSearch(s)
 }
 
-// ---- 引擎列表展开/收起（搜索栏变形） ----
+// ---- 引擎弹层展开/收起 ----
 function toggleEngineList() {
   if (!isFocused.value) doFocus()
-  if (showEngineList.value) {
-    collapseEngineList()
-  } else {
-    expandEngineList()
-  }
+  showEngineList.value ? collapseEngineList() : expandEngineList()
 }
 
 function expandEngineList() {
   if (showEngineList.value) return
+  engineCursor.value = store.activeIndex
   showEngineList.value = true
-
-  nextTick(() => {
-    const bar = barRef.value
-    if (!bar) return
-
-    const items = bar.querySelectorAll('.engine-item') as NodeListOf<HTMLElement>
-    gsap.set(items, { opacity: 0, y: 8 })
-
-    expandTl?.kill()
-    expandTl = gsap.timeline()
-      .to(bar, {
-        height: 48 + store.engines.length * 44 + 12,
-        borderRadius: 24,
-        duration: 0.35,
-        ease: 'power3.out',
-      })
-      .to(items, {
-        opacity: 1,
-        y: 0,
-        duration: 0.25,
-        ease: 'power2.out',
-        stagger: 0.04,
-      }, '-=0.15')
-  })
 }
 
 function collapseEngineList() {
-  if (!showEngineList.value) return
-
-  const bar = barRef.value
-  if (!bar) {
-    showEngineList.value = false
-    return
-  }
-
-  const items = bar.querySelectorAll('.engine-item') as NodeListOf<HTMLElement>
-
-  expandTl?.kill()
-  expandTl = gsap.timeline()
-    .to(items, {
-      opacity: 0,
-      y: -4,
-      duration: 0.15,
-      ease: 'power2.in',
-      stagger: { each: 0.02, from: 'end' },
-    })
-    .to(bar, {
-      height: 48,
-      borderRadius: 24,
-      duration: 0.3,
-      ease: 'power3.inOut',
-      onComplete: () => {
-        showEngineList.value = false
-        // 清除 GSAP 内联样式，让 CSS 接管
-        gsap.set(bar, { clearProps: 'height' })
-      },
-    }, '-=0.05')
+  showEngineList.value = false
 }
 
 // ---- 引擎切换（原地替换动画） ----
@@ -301,17 +215,23 @@ function onKeyDown(e: KeyboardEvent) {
   if (e.isComposing) return
   if (e.key === 'ArrowDown') {
     e.preventDefault()
-    if (showEngineList.value) return
-    if (suggestions.value.length > 0) {
+    if (showEngineList.value) {
+      engineCursor.value = Math.min(engineCursor.value + 1, store.engines.length - 1)
+    } else if (suggestions.value.length > 0) {
       selectedIndex.value = Math.min(selectedIndex.value + 1, suggestions.value.length - 1)
     }
   } else if (e.key === 'ArrowUp') {
     e.preventDefault()
-    if (showEngineList.value) return
-    selectedIndex.value = Math.max(selectedIndex.value - 1, -1)
+    if (showEngineList.value) {
+      engineCursor.value = Math.max(engineCursor.value - 1, 0)
+    } else {
+      selectedIndex.value = Math.max(selectedIndex.value - 1, -1)
+    }
   } else if (e.key === 'Enter') {
     e.preventDefault()
-    if (selectedIndex.value >= 0 && selectedIndex.value < suggestions.value.length) {
+    if (showEngineList.value && engineCursor.value >= 0) {
+      switchEngine(store.engines[engineCursor.value].id)
+    } else if (selectedIndex.value >= 0 && selectedIndex.value < suggestions.value.length) {
       selectSuggestion(suggestions.value[selectedIndex.value])
     } else {
       onSearch()
@@ -370,21 +290,25 @@ function onKeyDown(e: KeyboardEvent) {
         </button>
       </div>
 
-      <!-- 引擎列表：从搜索栏内部展开 -->
-      <div v-if="showEngineList" class="engine-list">
-        <button
-          v-for="(eng, i) in store.engines"
-          :key="eng.id"
-          class="engine-item"
-          :class="{ active: eng.id === store.activeId }"
-          @mousedown.prevent
-          @click.stop="switchEngine(eng.id)"
-        >
-          <span class="engine-item-icon" v-html="store.getIcon(eng.id)"></span>
-          <span class="engine-item-name">{{ eng.name }}</span>
-          <span class="engine-item-key">Alt+{{ i + 1 }}</span>
-        </button>
-      </div>
+      <!-- 引擎切换：浮动玻璃菜单 -->
+      <Transition name="engine-pop">
+        <div v-if="showEngineList" class="engine-pop" role="listbox" aria-label="选择搜索引擎">
+          <button
+            v-for="(eng, i) in store.engines"
+            :key="eng.id"
+            class="engine-item"
+            :class="{ active: eng.id === store.activeId, 'is-cursor': i === engineCursor }"
+            role="option"
+            :aria-selected="eng.id === store.activeId"
+            @mousedown.prevent
+            @click.stop="switchEngine(eng.id)"
+          >
+            <span class="engine-item-icon" v-html="store.getIcon(eng.id)"></span>
+            <span class="engine-item-name">{{ eng.name }}</span>
+            <span class="engine-item-key">Alt+{{ i + 1 }}</span>
+          </button>
+        </div>
+      </Transition>
     </div>
 
     <!-- Suggestions dropdown（仍在外部） -->
@@ -419,9 +343,12 @@ function onKeyDown(e: KeyboardEvent) {
   -webkit-backdrop-filter: blur(12px);
   border: 0.5px solid var(--glass-border);
   cursor: text;
-  overflow: hidden;
-  /* 仅对非变形属性用 CSS transition，高度/圆角交给 GSAP */
+  overflow: visible;
   transition: width 0.4s var(--ease), background 0.3s var(--ease), border-color 0.3s var(--ease);
+}
+
+.search-bar.is-expanded {
+  z-index: 20;
 }
 
 .search-bar.is-hovered {
@@ -566,42 +493,108 @@ function onKeyDown(e: KeyboardEvent) {
 .search-icon-btn.is-active { color: var(--glass-ink-strong); }
 .search-icon-btn.is-active:hover { background: var(--glass-btn-hover); }
 
-/* ---- 引擎列表（从搜索栏内部展开） ---- */
-.engine-list {
+/* ---- 引擎切换弹层（浮动玻璃面板） ---- */
+.engine-pop {
   position: absolute;
-  top: 48px;
+  top: calc(100% + 8px);
   left: 0;
   right: 0;
-  padding: 2px 8px 8px;
+  z-index: 30;
+  padding: 6px;
+  border-radius: 16px;
   display: flex;
   flex-direction: column;
   gap: 2px;
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.18), 0 4px 12px rgba(0, 0, 0, 0.08);
 }
 
 .engine-item {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
-  padding: 8px 12px;
-  border-radius: 12px;
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 11px;
   font-size: 14px;
-  opacity: 0;
-  transform: translateY(8px);
-  transition: background 0.12s;
+  color: var(--ink);
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-.engine-item:hover { background: var(--glass-btn-hover); }
-.engine-item.active { color: var(--accent); }
+.engine-item:hover,
+.engine-item.is-cursor {
+  background: var(--bg-hover);
+}
 
-.engine-item-icon { display: flex; align-items: center; color: var(--glass-icon); }
-.engine-item-name { flex: 1; }
-.engine-item-key { font-size: 11px; color: var(--ink-dim); }
+.engine-item.active {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.engine-item.active .engine-item-name {
+  color: var(--accent);
+  font-weight: 500;
+}
+
+.engine-item-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  color: var(--glass-icon);
+  transition: color 0.15s ease;
+}
+
+.engine-item.active .engine-item-icon {
+  color: var(--accent);
+}
+
+.engine-item-name {
+  flex: 1;
+  text-align: left;
+}
+
+.engine-item-key {
+  font-size: 11px;
+  color: var(--ink-ghost);
+  background: var(--bg-hover);
+  padding: 3px 7px;
+  border-radius: 6px;
+  letter-spacing: 0.3px;
+}
+
+/* 弹层开合动画 */
+.engine-pop-enter-active {
+  transition: opacity 0.22s ease, transform 0.22s var(--ease);
+}
+
+.engine-pop-leave-active {
+  transition: opacity 0.14s ease, transform 0.14s ease;
+}
+
+.engine-pop-enter-from,
+.engine-pop-leave-to {
+  opacity: 0;
+  transform: translateY(-8px) scale(0.97);
+}
 
 @media (max-width: 640px) {
   .search-wrapper { padding: 0 12px; }
   .search-bar { width: 230px; }
   /* 窄屏下长引擎名会与居中占位重叠，占位文案已含引擎名，图标足以表意 */
   .engine-name { display: none; }
+  /* 窄屏弹层向上展开，避开键盘 */
+  .engine-pop {
+    top: auto;
+    bottom: calc(100% + 8px);
+  }
+  .engine-pop-enter-from,
+  .engine-pop-leave-to {
+    transform: translateY(8px) scale(0.97);
+  }
 }
 </style>
