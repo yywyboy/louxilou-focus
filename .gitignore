@@ -34,3 +34,7 @@ npm-debug.log*
 .wrangler/
 .playwright-cli/
 .playwright-mcp/
+
+# Local wallpaper sources (never commit; app uses public/bg.png)
+222.png
+聚焦雪地.jpg
