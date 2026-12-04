@@ -45,8 +45,9 @@ function onFileChange(e: Event) {
 
 <template>
   <Teleport to="body">
-    <div v-if="open" class="settings-backdrop" @click.self="emit('close')">
-      <aside class="settings-panel">
+    <Transition name="modal">
+      <div v-if="open" class="settings-backdrop" @click.self="emit('close')">
+        <aside class="settings-panel">
         <header class="settings-header">
           <h2>自定义此页</h2>
           <button type="button" class="close-btn" title="关闭" @click="emit('close')">
@@ -144,7 +145,8 @@ function onFileChange(e: Event) {
           </section>
         </div>
       </aside>
-    </div>
+      </div>
+    </Transition>
   </Teleport>
 </template>
 
@@ -363,5 +365,27 @@ function onFileChange(e: Event) {
   margin-top: 8px;
   font-size: 12px;
   color: var(--ink-ghost);
+}
+
+/* 弹窗开合动画 */
+.modal-enter-active,
+.modal-leave-active {
+  transition: opacity 0.25s ease;
+}
+
+.modal-enter-active .settings-panel,
+.modal-leave-active .settings-panel {
+  transition: transform 0.28s var(--ease), opacity 0.25s ease;
+}
+
+.modal-enter-from,
+.modal-leave-to {
+  opacity: 0;
+}
+
+.modal-enter-from .settings-panel,
+.modal-leave-to .settings-panel {
+  transform: translateY(12px) scale(0.97);
+  opacity: 0;
 }
 </style>

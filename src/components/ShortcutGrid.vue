@@ -79,8 +79,9 @@ function onImgError(e: Event) {
   </div>
 
   <Teleport to="body">
-    <div v-if="showAddModal" class="modal-backdrop" @click.self="showAddModal = false">
-      <div class="modal-card">
+    <Transition name="modal">
+      <div v-if="showAddModal" class="modal-backdrop" @click.self="showAddModal = false">
+        <div class="modal-card">
         <h3 class="modal-title">添加快捷方式</h3>
         <form class="modal-form" @submit.prevent="submitAdd">
           <label class="field">
@@ -98,6 +99,7 @@ function onImgError(e: Event) {
         </form>
       </div>
     </div>
+    </Transition>
   </Teleport>
 </template>
 
@@ -286,5 +288,27 @@ function onImgError(e: Event) {
 .btn-primary {
   background: var(--accent);
   color: #fff;
+}
+
+/* 弹窗开合动画 */
+.modal-enter-active,
+.modal-leave-active {
+  transition: opacity 0.25s ease;
+}
+
+.modal-enter-active .modal-card,
+.modal-leave-active .modal-card {
+  transition: transform 0.28s var(--ease), opacity 0.25s ease;
+}
+
+.modal-enter-from,
+.modal-leave-to {
+  opacity: 0;
+}
+
+.modal-enter-from .modal-card,
+.modal-leave-to .modal-card {
+  transform: translateY(12px) scale(0.97);
+  opacity: 0;
 }
 </style>

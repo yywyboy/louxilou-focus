@@ -28,6 +28,16 @@ let expandTl: gsap.core.Timeline | null = null
 watch([query, () => store.activeId], () => {
   selectedIndex.value = -1
   debouncedFetch(query.value, store.activeEngine)
+  // 输入内容后引擎名让位给文字，动画显隐
+  const name = barRef.value?.querySelector('.engine-name') as HTMLElement | null
+  if (name) {
+    gsap.to(name, {
+      opacity: query.value ? 0 : 1,
+      duration: 0.25,
+      ease: 'power2.out',
+      overwrite: 'auto',
+    })
+  }
 })
 
 // ---- 点击外部关闭 ----
@@ -493,16 +503,12 @@ function onKeyDown(e: KeyboardEvent) {
   will-change: transform, opacity;
 }
 
-/* 输入内容后引擎名让位给文字（placeholder-shown 只看 value 是否为空，与占位是否可见无关） */
-.search-bar:has(.search-input:not(:placeholder-shown)) .engine-name {
-  display: none;
-}
-
 .search-input::placeholder {
   color: var(--glass-ink);
   opacity: 0.8;
   font-size: 13px;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  transition: opacity 0.25s ease, color 0.25s ease;
 }
 
 /* 悬停展开时玻璃变亮，占位跟随输入文字色翻深（暗色主题翻浅），避免白字白底 */

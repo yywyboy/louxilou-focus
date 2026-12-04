@@ -123,11 +123,6 @@ function onSearchBlur() {
       </div>
     </main>
 
-    <footer class="footer">
-      <span class="footer-hint hint-key">按任意键开始搜索</span>
-      <span class="footer-hint hint-tap">点击搜索框开始搜索</span>
-    </footer>
-
     <button type="button" class="customize-btn" @click="settingsOpen = true">
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
         <path d="M12 20h9" />
@@ -232,47 +227,39 @@ function onSearchBlur() {
   /* ShortcutGrid 是多根组件（含 Teleport），父作用域样式需 :deep 才能命中 */
   .center-stage :deep(.shortcut-grid) {
     order: 1;
+    /* 默认隐藏但保留占位：上半屏呈现为留白，聚焦时弹出 */
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(18px);
+    transition: opacity 0.35s ease, transform 0.4s var(--ease), visibility 0s 0.4s;
   }
 
   .search-wrapper {
     order: 2;
     margin-top: auto;
     margin-bottom: 18vh;
-    transition: margin-bottom 0.3s var(--ease);
+    transition: margin-bottom 0.4s var(--ease);
   }
 
-  /* 键盘弹出（输入聚焦）时上移，避免被键盘遮挡；同时快捷方式退场，避免与上移后的搜索栏/建议/引擎列表重叠 */
-  .focus-app.is-searching .search-wrapper {
-    margin-bottom: 45vh;
-  }
-
+  /* 点击搜索栏：快捷方式弹出，搜索栏上移让位（也避开键盘） */
   .focus-app.is-searching :deep(.shortcut-grid) {
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.2s ease;
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition: opacity 0.35s ease, transform 0.4s var(--ease), visibility 0s;
   }
-}
 
-.footer {
-  position: absolute;
-  bottom: 20px;
-  left: 0;
-  right: 0;
-  /* 右侧留出自定义按钮的占位，避免提示文字被按钮压住 */
-  padding: 0 130px;
-  text-align: center;
-  pointer-events: none;
-}
+  .focus-app.is-searching .search-wrapper {
+    margin-bottom: 40vh;
+  }
 
-.footer-hint {
-  font-size: 12px;
-  color: var(--ink-dim);
-  letter-spacing: 0.5px;
-  text-shadow: 0 0 3px var(--bg), 0 0 8px var(--bg), 0 1px 2px var(--bg);
-}
-
-.hint-tap {
-  display: none;
+  /* 引擎列表展开时快捷方式让位 */
+  .focus-app.is-searching:has(.engine-list) :deep(.shortcut-grid) {
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(18px);
+    transition: opacity 0.25s ease, transform 0.3s var(--ease), visibility 0s 0.3s;
+  }
 }
 
 .customize-btn {
@@ -299,14 +286,5 @@ function onSearchBlur() {
 .customize-btn:hover {
   transform: translateY(-1px);
   background: var(--glass-hover);
-}
-
-@media (hover: none) {
-  .hint-key {
-    display: none;
-  }
-  .hint-tap {
-    display: inline;
-  }
 }
 </style>
