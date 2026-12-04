@@ -260,9 +260,11 @@ function onImgError(e: Event) {
   transition: opacity 0.18s ease, background-color 0.18s ease, color 0.18s ease;
 }
 
-/* 悬停背景（轻量底色，不带描边） */
-.shortcut-item:hover {
-  background: var(--glass-hover);
+/* 悬停底色仅移动端保留（桌面左栏由 Dock 放大提供反馈，避免底框贴边裁切） */
+@media (max-width: 640px) {
+  .shortcut-item:hover {
+    background: var(--glass-hover);
+  }
 }
 
 .shortcut-item:hover .shortcut-remove {
