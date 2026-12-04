@@ -40,14 +40,14 @@ function onDockMove(e: MouseEvent) {
   for (const it of dockItems) {
     const center = rootTop + it.top + it.h / 2 - root.scrollTop
     const edgeDist = Math.abs(y - center) - it.h / 2
-    const t = edgeDist <= 0 ? 1 : Math.max(0, 1 - edgeDist / 280)
+    const t = edgeDist <= 0 ? 1 : Math.max(0, 1 - edgeDist / 500)
     if (t <= 0) {
       if (it.el.style.transform) it.el.style.transform = ''
       continue
     }
-    // 靠近的图标放大，并向远离光标方向推开邻居（Dock 手感）
-    const scale = 1 + 0.75 * t
-    const shift = (center - y) * 0.22 * t
+    // 远距离即可感知光标靠近：范围大、幅度小，避免放大幅度过大冲出边界
+    const scale = 1 + 0.3 * t
+    const shift = (center - y) * 0.1 * t
     it.el.style.transform = `translateY(${shift.toFixed(1)}px) scale(${scale.toFixed(3)})`
   }
 }
@@ -179,8 +179,8 @@ function onImgError(e: Event) {
   max-height: 88vh;
   overflow-y: auto;
   overflow-x: hidden;
-  /* 上下留足余量：放大/推开时首尾图标不被视窗边缘裁切 */
-  padding: 72px 6px;
+  /* 上下留出余量：放大/推开时首尾图标不被视窗边缘裁切 */
+  padding: 40px 6px;
   z-index: 10;
   scrollbar-width: none;
   /* 裁切边缘柔化：内容滚动至视窗边缘时渐隐 */
@@ -234,6 +234,11 @@ function onImgError(e: Event) {
   color: var(--ink-dim);
   opacity: 0;
   transition: opacity 0.18s ease, background-color 0.18s ease, color 0.18s ease;
+}
+
+/* 悬停背景（轻量底色，不带描边） */
+.shortcut-item:hover {
+  background: var(--glass-hover);
 }
 
 .shortcut-item:hover .shortcut-remove {
