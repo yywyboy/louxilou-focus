@@ -304,7 +304,6 @@ function onImgError(e: Event) {
   font-weight: 700;
   /* 与标签同款配色：主题文字色 + 主题光晕，任何亮度下都可读 */
   color: var(--ink);
-  text-shadow: 0 1px 2px var(--bg), 0 0 4px var(--bg);
 }
 
 .shortcut-icon--add {
@@ -319,8 +318,6 @@ function onImgError(e: Event) {
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--ink);
-  /* 照片背景上文字描一圈浅光晕保证可读，收敛幅度避免白雾感 */
-  text-shadow: 0 1px 2px var(--bg), 0 0 4px var(--bg);
 }
 
 .modal-backdrop {
