@@ -496,8 +496,16 @@ function onKeyDown(e: KeyboardEvent) {
 .search-input::placeholder {
   color: var(--glass-ink);
   opacity: 0.8;
-  font-size: 14px;
+  font-size: 13px;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+/* 展开态玻璃变亮，占位必须跟随输入文字色翻成深色（暗色主题则翻成浅色），否则白字白底会视觉消失 */
+.search-bar.is-hovered .search-input::placeholder,
+.search-bar.is-focused .search-input::placeholder {
+  color: var(--glass-ink-strong);
+  opacity: 0.55;
+  text-shadow: none;
 }
 
 .search-input {
@@ -506,7 +514,7 @@ function onKeyDown(e: KeyboardEvent) {
   background: transparent;
   font-size: 16px;
   text-align: center;
-  padding: 0 48px;
+  padding: 0 44px;
   z-index: 1;
   caret-color: transparent;
   color: var(--glass-ink);
@@ -577,6 +585,8 @@ function onKeyDown(e: KeyboardEvent) {
 
 @media (max-width: 640px) {
   .search-wrapper { padding: 0 12px; }
-  .search-bar { width: 210px; }
+  .search-bar { width: 230px; }
+  /* 窄屏下长引擎名会与居中占位重叠，占位文案已含引擎名，图标足以表意 */
+  .engine-name { display: none; }
 }
 </style>
