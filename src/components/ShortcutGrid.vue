@@ -105,12 +105,21 @@ function onImgError(e: Event) {
 
 <style scoped>
 .shortcut-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(84px, 96px));
-  justify-content: center;
-  gap: 8px 12px;
-  width: min(560px, 92vw);
-  margin-top: 28px;
+  /* 桌面：左侧竖栏 */
+  position: fixed;
+  left: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  max-height: 84vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 6px;
+  z-index: 10;
+  scrollbar-width: none;
 }
 
 .shortcut-item {
@@ -131,6 +140,23 @@ function onImgError(e: Event) {
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   transform: translateY(-2px);
+}
+
+@media (max-width: 640px) {
+  /* 移动端：跟随搜索栏的三列网格 */
+  .shortcut-grid {
+    position: static;
+    transform: none;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    justify-content: center;
+    gap: 8px 12px;
+    width: min(560px, 92vw);
+    margin: 20px auto 0;
+    max-height: none;
+    overflow: visible;
+    padding: 0;
+  }
 }
 
 .shortcut-remove {

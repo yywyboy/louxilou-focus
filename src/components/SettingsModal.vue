@@ -1,12 +1,55 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch, nextTick } from 'vue'
+import { gsap } from 'gsap'
+import { morphGrow, morphShrink } from '../composables/useMorph'
 import { useSettingsStore, type ThemeMode, type WallpaperMode } from '../stores/settings'
 
-defineProps<{ open: boolean }>()
+const props = defineProps<{ open: boolean; origin?: HTMLElement | null }>()
 const emit = defineEmits<{ close: [] }>()
 
 const settings = useSettingsStore()
 const customUrlInput = ref(settings.customWallpaper)
+
+const visible = ref(false)
+const panelRef = ref<HTMLElement>()
+const backdropRef = ref<HTMLElement>()
+
+watch(
+  () => props.open,
+  (v) => {
+    if (v) {
+      visible.value = true
+      nextTick(() => {
+        const panel = panelRef.value
+        if (panel && props.origin) {
+          morphGrow(props.origin, panel)
+        } else if (panel) {
+          gsap.fromTo(
+            panel,
+            { opacity: 0, y: 16, scale: 0.96 },
+            { opacity: 1, y: 0, scale: 1, duration: 0.3, ease: 'power3.out' },
+          )
+        }
+        if (backdropRef.value) {
+          gsap.fromTo(backdropRef.value, { opacity: 0 }, { opacity: 1, duration: 0.25 })
+        }
+      })
+    } else {
+      const panel = panelRef.value
+      const done = () => {
+        visible.value = false
+      }
+      if (backdropRef.value) gsap.to(backdropRef.value, { opacity: 0, duration: 0.22 })
+      if (panel && props.origin) {
+        morphShrink(panel, props.origin, 0.26, done)
+      } else if (panel) {
+        gsap.to(panel, { opacity: 0, y: 12, duration: 0.22, onComplete: done })
+      } else {
+        done()
+      }
+    }
+  },
+)
 
 const themeOptions: { value: ThemeMode; label: string }[] = [
   { value: 'system', label: '跟随系统' },
@@ -45,9 +88,8 @@ function onFileChange(e: Event) {
 
 <template>
   <Teleport to="body">
-    <Transition name="modal">
-      <div v-if="open" class="settings-backdrop" @click.self="emit('close')">
-        <aside class="settings-panel">
+      <div v-if="visible" ref="backdropRef" class="settings-backdrop" @click.self="emit('close')">
+        <aside ref="panelRef" class="settings-panel">
         <header class="settings-header">
           <h2>自定义此页</h2>
           <button type="button" class="close-btn" title="关闭" @click="emit('close')">
@@ -146,7 +188,6 @@ function onFileChange(e: Event) {
         </div>
       </aside>
       </div>
-    </Transition>
   </Teleport>
 </template>
 
@@ -367,25 +408,8 @@ function onFileChange(e: Event) {
   color: var(--ink-ghost);
 }
 
-/* 弹窗开合动画 */
-.modal-enter-active,
-.modal-leave-active {
-  transition: opacity 0.25s ease;
-}
-
-.modal-enter-active .settings-panel,
-.modal-leave-active .settings-panel {
-  transition: transform 0.28s var(--ease), opacity 0.25s ease;
-}
-
-.modal-enter-from,
-.modal-leave-to {
-  opacity: 0;
-}
-
-.modal-enter-from .settings-panel,
-.modal-leave-to .settings-panel {
-  transform: translateY(12px) scale(0.97);
+/* 开合动画由 GSAP 变形驱动（见 useMorph），背景初始透明 */
+.settings-backdrop {
   opacity: 0;
 }
 </style>

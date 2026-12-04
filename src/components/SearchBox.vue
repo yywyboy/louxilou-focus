@@ -4,6 +4,7 @@ import { gsap } from 'gsap'
 import { useEnginesStore } from '../stores/engines'
 import { useSettingsStore } from '../stores/settings'
 import { useSuggestions } from '../composables/useSuggestions'
+import { morphGrow, morphShrink } from '../composables/useMorph'
 import SearchSuggestions from './SearchSuggestions.vue'
 
 const emit = defineEmits<{ focus: []; blur: []; hover: []; leave: [] }>()
@@ -17,6 +18,8 @@ const selectedIndex = ref(-1)
 const inputRef = ref<HTMLInputElement>()
 const barRef = ref<HTMLElement>()
 const wrapperRef = ref<HTMLElement>()
+const pickerRef = ref<HTMLElement>()
+const pickerBackdropRef = ref<HTMLElement>()
 const isFocused = ref(false)
 const isHovered = ref(false)
 const showEngineList = ref(false)
@@ -121,7 +124,7 @@ function doBlur() {
   query.value = ''
   clearSuggestions()
   selectedIndex.value = -1
-  showEngineList.value = false
+  collapseEngineList()
   emit('blur')
   inputRef.value?.blur()
 
@@ -148,7 +151,7 @@ function selectSuggestion(s: string) {
   onSearch(s)
 }
 
-// ---- 引擎弹层展开/收起 ----
+// ---- 引擎弹窗：搜索栏变形开合 ----
 function toggleEngineList() {
   if (!isFocused.value) doFocus()
   showEngineList.value ? collapseEngineList() : expandEngineList()
@@ -158,10 +161,35 @@ function expandEngineList() {
   if (showEngineList.value) return
   engineCursor.value = store.activeIndex
   showEngineList.value = true
+
+  const bar = barRef.value
+  nextTick(() => {
+    const picker = pickerRef.value
+    if (bar && picker) morphGrow(bar, picker)
+    if (bar) gsap.to(bar, { opacity: 0, scale: 0.94, duration: 0.22, ease: 'power2.out' })
+    if (pickerBackdropRef.value) {
+      gsap.fromTo(pickerBackdropRef.value, { opacity: 0 }, { opacity: 1, duration: 0.22 })
+    }
+  })
 }
 
 function collapseEngineList() {
-  showEngineList.value = false
+  if (!showEngineList.value) return
+  const bar = barRef.value
+  const picker = pickerRef.value
+  const done = () => {
+    showEngineList.value = false
+  }
+
+  if (bar) gsap.to(bar, { opacity: 1, scale: 1, duration: 0.26, ease: 'power2.out' })
+  if (pickerBackdropRef.value) {
+    gsap.to(pickerBackdropRef.value, { opacity: 0, duration: 0.2 })
+  }
+  if (bar && picker) {
+    morphShrink(picker, bar, 0.26, done)
+  } else {
+    done()
+  }
 }
 
 // ---- 引擎切换（原地替换动画） ----
@@ -290,26 +318,34 @@ function onKeyDown(e: KeyboardEvent) {
         </button>
       </div>
 
-      <!-- 引擎切换：浮动玻璃菜单 -->
-      <Transition name="engine-pop">
-        <div v-if="showEngineList" class="engine-pop" role="listbox" aria-label="选择搜索引擎">
-          <button
-            v-for="(eng, i) in store.engines"
-            :key="eng.id"
-            class="engine-item"
-            :class="{ active: eng.id === store.activeId, 'is-cursor': i === engineCursor }"
-            role="option"
-            :aria-selected="eng.id === store.activeId"
-            @mousedown.prevent
-            @click.stop="switchEngine(eng.id)"
-          >
-            <span class="engine-item-icon" v-html="store.getIcon(eng.id)"></span>
-            <span class="engine-item-name">{{ eng.name }}</span>
-            <span class="engine-item-key">Alt+{{ i + 1 }}</span>
-          </button>
-        </div>
-      </Transition>
     </div>
+
+    <!-- 引擎选择：搜索栏变形为弹窗 -->
+    <Teleport to="body">
+      <div
+        v-if="showEngineList"
+        ref="pickerBackdropRef"
+        class="engine-backdrop"
+        @mousedown.stop
+        @click.self="collapseEngineList()"
+      ></div>
+      <div v-if="showEngineList" ref="pickerRef" class="engine-picker" role="listbox" aria-label="选择搜索引擎">
+        <button
+          v-for="(eng, i) in store.engines"
+          :key="eng.id"
+          class="engine-item"
+          :class="{ active: eng.id === store.activeId, 'is-cursor': i === engineCursor }"
+          role="option"
+          :aria-selected="eng.id === store.activeId"
+          @mousedown.stop.prevent
+          @click.stop="switchEngine(eng.id)"
+        >
+          <span class="engine-item-icon" v-html="store.getIcon(eng.id)"></span>
+          <span class="engine-item-name">{{ eng.name }}</span>
+          <span class="engine-item-key">Alt+{{ i + 1 }}</span>
+        </button>
+      </div>
+    </Teleport>
 
     <!-- Suggestions dropdown（仍在外部） -->
     <SearchSuggestions
@@ -344,7 +380,12 @@ function onKeyDown(e: KeyboardEvent) {
   border: 0.5px solid var(--glass-border);
   cursor: text;
   overflow: visible;
-  transition: width 0.4s var(--ease), background 0.3s var(--ease), border-color 0.3s var(--ease);
+  transition:
+    width 0.4s var(--ease),
+    height 0.35s var(--ease),
+    border-radius 0.35s var(--ease),
+    background 0.3s var(--ease),
+    border-color 0.3s var(--ease);
 }
 
 .search-bar.is-expanded {
@@ -375,6 +416,7 @@ function onKeyDown(e: KeyboardEvent) {
   height: 48px;
   display: flex;
   align-items: center;
+  transition: height 0.35s var(--ease);
 }
 
 /* compact 状态：搜索行跟随 bar 高度 */
@@ -493,23 +535,39 @@ function onKeyDown(e: KeyboardEvent) {
 .search-icon-btn.is-active { color: var(--glass-ink-strong); }
 .search-icon-btn.is-active:hover { background: var(--glass-btn-hover); }
 
-/* ---- 引擎切换弹层（浮动玻璃面板） ---- */
-.engine-pop {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 0;
-  right: 0;
-  z-index: 30;
+/* ---- 引擎选择弹窗（由搜索栏变形而来） ---- */
+.engine-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  animation: fade-in 0.22s ease both;
+}
+
+.engine-picker {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(320px, 88vw);
+  height: max-content;
+  z-index: 100;
   padding: 6px;
-  border-radius: 16px;
+  border-radius: 20px;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  background: color-mix(in srgb, var(--bg) 85%, transparent);
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
   backdrop-filter: blur(24px) saturate(160%);
   -webkit-backdrop-filter: blur(24px) saturate(160%);
   border: 1px solid var(--glass-border);
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.18), 0 4px 12px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.25), 0 8px 20px rgba(0, 0, 0, 0.12);
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .engine-item {
@@ -567,34 +625,10 @@ function onKeyDown(e: KeyboardEvent) {
   letter-spacing: 0.3px;
 }
 
-/* 弹层开合动画 */
-.engine-pop-enter-active {
-  transition: opacity 0.22s ease, transform 0.22s var(--ease);
-}
-
-.engine-pop-leave-active {
-  transition: opacity 0.14s ease, transform 0.14s ease;
-}
-
-.engine-pop-enter-from,
-.engine-pop-leave-to {
-  opacity: 0;
-  transform: translateY(-8px) scale(0.97);
-}
-
 @media (max-width: 640px) {
   .search-wrapper { padding: 0 12px; }
   .search-bar { width: 230px; }
   /* 窄屏下长引擎名会与居中占位重叠，占位文案已含引擎名，图标足以表意 */
   .engine-name { display: none; }
-  /* 窄屏弹层向上展开，避开键盘 */
-  .engine-pop {
-    top: auto;
-    bottom: calc(100% + 8px);
-  }
-  .engine-pop-enter-from,
-  .engine-pop-leave-to {
-    transform: translateY(8px) scale(0.97);
-  }
 }
 </style>

@@ -10,6 +10,7 @@ const settings = useSettingsStore()
 
 const searchRef = ref<InstanceType<typeof SearchBox>>()
 const searchFocused = ref(false)
+const customizeBtnRef = ref<HTMLElement>()
 const bgRef = ref<HTMLElement>()
 const bgLoaded = ref(false)
 const settingsOpen = ref(false)
@@ -88,27 +89,6 @@ function onSearchBlur() {
       :style="bgStyle"
     />
 
-    <header class="topbar">
-      <button
-        type="button"
-        class="top-btn"
-        :title="`当前主题：${settings.theme === 'system' ? '跟随系统' : settings.theme === 'dark' ? '深色' : '浅色'}（点击切换）`"
-        @click="settings.cycleTheme"
-      >
-        <svg v-if="settings.theme === 'dark'" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-        </svg>
-        <svg v-else-if="settings.theme === 'light'" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="12" cy="12" r="4" />
-          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
-        </svg>
-        <svg v-else viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-          <rect x="2" y="3" width="20" height="14" rx="2" />
-          <path d="M8 21h8M12 17v4" />
-        </svg>
-      </button>
-    </header>
-
     <main class="main">
       <div class="center-stage">
         <SearchBox
@@ -123,7 +103,7 @@ function onSearchBlur() {
       </div>
     </main>
 
-    <button type="button" class="customize-btn" @click="settingsOpen = true">
+    <button ref="customizeBtnRef" type="button" class="customize-btn" @click="settingsOpen = true">
       <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
         <path d="M12 20h9" />
         <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
@@ -131,7 +111,7 @@ function onSearchBlur() {
       <span>自定义</span>
     </button>
 
-    <SettingsModal :open="settingsOpen" @close="settingsOpen = false" />
+    <SettingsModal :open="settingsOpen" :origin="customizeBtnRef" @close="settingsOpen = false" />
   </div>
 </template>
 
@@ -161,36 +141,6 @@ function onSearchBlur() {
   opacity: 1;
 }
 
-.topbar {
-  position: absolute;
-  top: 18px;
-  right: 20px;
-  z-index: 20;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.top-btn {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--bg-glass);
-  border: 1px solid var(--glass-border);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  color: var(--ink);
-  transition: transform 0.2s ease, background-color 0.2s ease;
-}
-
-.top-btn:hover {
-  transform: scale(1.06);
-  background: var(--glass-hover);
-}
-
 .main {
   position: relative;
   width: 100%;
@@ -215,15 +165,7 @@ function onSearchBlur() {
   transition: opacity 0.35s ease, transform 0.4s var(--ease), visibility 0s 0.4s;
 }
 
-/* 引擎弹层打开时快捷方式让位，避免透层干扰（全断点） */
-.focus-app.is-searching:has(.engine-pop) :deep(.shortcut-grid) {
-  opacity: 0;
-  visibility: hidden;
-  transform: translateY(18px);
-  transition: opacity 0.25s ease, transform 0.3s var(--ease), visibility 0s 0.3s;
-}
-
-/* 移动端：快捷入口在上，搜索栏沉到中下部（拇指易达区） */
+/* 移动端：点击搜索栏后整组上移，快捷方式在搜索栏下方淡入 */
 @media (max-width: 640px) {
   .main {
     align-items: stretch;
@@ -237,33 +179,60 @@ function onSearchBlur() {
     justify-content: flex-start;
   }
 
-  /* ShortcutGrid 是多根组件（含 Teleport），父作用域样式需 :deep 才能命中 */
-  .center-stage :deep(.shortcut-grid) {
-    order: 1;
-    /* 默认隐藏但保留占位：上半屏呈现为留白，聚焦时弹出 */
-    opacity: 0;
-    visibility: hidden;
-    transform: translateY(18px);
-    transition: opacity 0.35s ease, transform 0.4s var(--ease), visibility 0s 0.4s;
-  }
-
+  /* 搜索栏在上、整组贴底；快捷方式默认收起不占位 */
   .search-wrapper {
-    order: 2;
     margin-top: auto;
     margin-bottom: 18vh;
-    transition: margin-bottom 0.4s var(--ease);
+    transition: margin-bottom 0.45s var(--ease);
   }
 
-  /* 点击搜索栏：快捷方式弹出，搜索栏上移让位（也避开键盘） */
+  /* ShortcutGrid 是多根组件（含 Teleport），父作用域样式需 :deep 才能命中 */
+  .center-stage :deep(.shortcut-grid) {
+    max-height: 0;
+    margin: 0 auto;
+    padding: 0;
+    opacity: 0;
+    overflow: hidden;
+    visibility: hidden;
+    transform: translateY(16px);
+    transition:
+      max-height 0.45s var(--ease),
+      margin 0.45s var(--ease),
+      opacity 0.35s ease,
+      transform 0.45s var(--ease),
+      visibility 0s 0.45s;
+  }
+
+  /* 点击搜索栏：整组上移，快捷方式在栏下方上移淡入 */
+  .focus-app.is-searching .search-wrapper {
+    margin-bottom: 8px;
+  }
+
   .focus-app.is-searching :deep(.shortcut-grid) {
+    max-height: 60vh;
+    margin: 0 auto 18vh;
     opacity: 1;
     visibility: visible;
     transform: none;
-    transition: opacity 0.35s ease, transform 0.4s var(--ease), visibility 0s;
+    transition:
+      max-height 0.45s var(--ease),
+      margin 0.45s var(--ease),
+      opacity 0.35s ease,
+      transform 0.45s var(--ease),
+      visibility 0s;
   }
 
-  .focus-app.is-searching .search-wrapper {
-    margin-bottom: 40vh;
+  /* 输入文字时建议列表接管栏下方空间，快捷方式先退场 */
+  .search-wrapper:has(.search-input:not(:placeholder-shown)) + :deep(.shortcut-grid) {
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  /* 触屏键盘弹出：整组再抬高避开键盘 */
+  @media (hover: none) {
+    .focus-app.is-searching :deep(.shortcut-grid) {
+      margin-bottom: 46vh;
+    }
   }
 }
 
