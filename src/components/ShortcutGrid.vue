@@ -253,31 +253,29 @@ function onImgError(e: Event) {
   width: 58px;
   height: 58px;
   border-radius: 50%;
-  /* 双层玻璃：顶部高光渐变 + 玻璃底 */
+  /* 半透明玻璃：保留照片纹理，避免糊成白饼 */
   background:
-    linear-gradient(160deg, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0.05) 46%, rgba(255, 255, 255, 0.16) 100%),
-    var(--bg-glass);
-  border: 1px solid rgba(255, 255, 255, 0.38);
-  backdrop-filter: blur(18px) saturate(180%);
-  -webkit-backdrop-filter: blur(18px) saturate(180%);
+    linear-gradient(165deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0) 52%),
+    color-mix(in srgb, var(--bg-glass) 38%, transparent);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  backdrop-filter: blur(10px) saturate(140%);
+  -webkit-backdrop-filter: blur(10px) saturate(140%);
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
   box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.5),
-    inset 0 -8px 14px rgba(255, 255, 255, 0.14),
-    0 8px 20px rgba(0, 0, 0, 0.18);
+    inset 0 1px 1px rgba(255, 255, 255, 0.3),
+    0 6px 16px rgba(0, 0, 0, 0.16);
   transition: box-shadow 0.2s ease;
 }
 
 /* 悬停光环 */
 .shortcut-item:hover .shortcut-icon {
   box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.55),
-    inset 0 -8px 14px rgba(255, 255, 255, 0.16),
-    0 12px 28px rgba(0, 0, 0, 0.24),
-    0 0 0 2px rgba(255, 255, 255, 0.35);
+    inset 0 1px 1px rgba(255, 255, 255, 0.4),
+    0 12px 26px rgba(0, 0, 0, 0.22),
+    0 0 0 2px rgba(255, 255, 255, 0.4);
 }
 
 .shortcut-icon img {
@@ -293,11 +291,11 @@ function onImgError(e: Event) {
   justify-content: center;
   width: 100%;
   height: 100%;
-  font-size: 22px;
-  font-weight: 600;
-  /* 白字+深影：在亮/暗玻璃面上都可读 */
-  color: #fff;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 0 8px rgba(0, 0, 0, 0.35);
+  font-size: 24px;
+  font-weight: 700;
+  /* 与标签同款配色：主题文字色 + 主题光晕，任何亮度下都可读 */
+  color: var(--ink);
+  text-shadow: 0 0 3px var(--bg), 0 0 8px var(--bg), 0 1px 2px var(--bg);
 }
 
 .shortcut-icon--add {

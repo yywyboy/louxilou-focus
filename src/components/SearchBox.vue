@@ -107,6 +107,7 @@ function doFocus() {
     const engineEl = bar.querySelector('.engine-anim') as HTMLElement
     const engineName = bar.querySelector('.engine-name') as HTMLElement
 
+    gsap.killTweensOf([engineEl, engineName])
     gsap.set(engineEl, { x: -20, opacity: 0 })
     if (engineName) gsap.set(engineName, { opacity: 0 })
 
@@ -131,7 +132,14 @@ function doBlur() {
   const bar = barRef.value
   if (bar) {
     const engineEl = bar.querySelector('.engine-anim') as HTMLElement
+    const engineIcon = bar.querySelector('.engine-icon') as HTMLElement
+    const engineName = bar.querySelector('.engine-name') as HTMLElement
+    // 快速进出时杀掉在途补间，防止聚焦动画覆盖失焦重置（引擎名卡住）
+    gsap.killTweensOf([engineEl, engineIcon, engineName])
+    isSwitching = false
     if (engineEl) gsap.set(engineEl, { opacity: 0, x: -20 })
+    if (engineIcon) gsap.set(engineIcon, { clearProps: 'all' })
+    if (engineName) gsap.set(engineName, { opacity: 0 })
   }
 }
 
