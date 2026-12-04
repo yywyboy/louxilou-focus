@@ -209,8 +209,9 @@ function onSearchBlur() {
   }
 
   .focus-app.is-searching :deep(.shortcut-grid) {
-    max-height: 60vh;
+    max-height: 55vh;
     margin: 0 auto 18vh;
+    overflow-y: auto;
     opacity: 1;
     visibility: visible;
     transform: none;
@@ -228,10 +229,11 @@ function onSearchBlur() {
     visibility: hidden;
   }
 
-  /* 触屏键盘弹出：整组再抬高避开键盘 */
+  /* 触屏键盘弹出：压缩快捷方式可视区并抬高整组，保证栏与列表都在键盘之上 */
   @media (hover: none) {
     .focus-app.is-searching :deep(.shortcut-grid) {
-      margin-bottom: 46vh;
+      max-height: 34vh;
+      margin-bottom: 40vh;
     }
   }
 }

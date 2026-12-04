@@ -68,7 +68,7 @@ function onImgError(e: Event) {
       <span class="shortcut-name">{{ item.name }}</span>
     </a>
 
-    <button v-if="settings.shortcuts.length < 10" type="button" class="shortcut-item shortcut-add" @click="openAdd">
+    <button type="button" class="shortcut-item shortcut-add" @click="openAdd">
       <div class="shortcut-icon shortcut-icon--add">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
           <path d="M12 5v14M5 12h14" />
