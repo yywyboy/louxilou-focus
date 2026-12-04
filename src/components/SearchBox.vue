@@ -493,6 +493,11 @@ function onKeyDown(e: KeyboardEvent) {
   will-change: transform, opacity;
 }
 
+/* 输入内容后引擎名让位给文字（placeholder-shown 只看 value 是否为空，与占位是否可见无关） */
+.search-bar:has(.search-input:not(:placeholder-shown)) .engine-name {
+  display: none;
+}
+
 .search-input::placeholder {
   color: var(--glass-ink);
   opacity: 0.8;
