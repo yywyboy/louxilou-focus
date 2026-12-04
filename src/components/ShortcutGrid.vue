@@ -204,19 +204,42 @@ function onImgError(e: Event) {
 
 
 @media (max-width: 640px) {
-  /* 移动端：跟随搜索栏的三列网格 */
+  /* 移动端：四列网格，总宽与展开后的搜索栏一致 */
   .shortcut-grid {
     position: static;
     transform: none;
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     justify-content: center;
-    gap: 8px 12px;
-    width: min(560px, 92vw);
-    margin: 20px auto 0;
+    gap: 6px;
+    width: 100%;
+    max-width: 600px;
+    margin: 0 auto;
     max-height: none;
     overflow: visible;
-    padding: 0;
+    /* 与 .search-wrapper 同款盒模型：内容宽度 = 展开后搜索栏宽度 */
+    padding: 0 12px;
+    box-sizing: border-box;
+  }
+
+  /* 移动端图标保留玻璃圆底 */
+  .shortcut-icon {
+    background:
+      linear-gradient(165deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0) 52%),
+      color-mix(in srgb, var(--bg-glass) 38%, transparent);
+    backdrop-filter: blur(10px) saturate(140%);
+    -webkit-backdrop-filter: blur(10px) saturate(140%);
+    box-shadow:
+      inset 0 1px 1px rgba(255, 255, 255, 0.3),
+      0 6px 16px rgba(0, 0, 0, 0.16);
+    transition: box-shadow 0.2s ease;
+  }
+
+  .shortcut-item:hover .shortcut-icon {
+    box-shadow:
+      inset 0 1px 1px rgba(255, 255, 255, 0.4),
+      0 12px 26px rgba(0, 0, 0, 0.22),
+      0 0 0 2px rgba(255, 255, 255, 0.4);
   }
 }
 
@@ -255,28 +278,10 @@ function onImgError(e: Event) {
   width: 58px;
   height: 58px;
   border-radius: 50%;
-  /* 半透明玻璃：保留照片纹理，避免糊成白饼 */
-  background:
-    linear-gradient(165deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0) 52%),
-    color-mix(in srgb, var(--bg-glass) 38%, transparent);
-  backdrop-filter: blur(10px) saturate(140%);
-  -webkit-backdrop-filter: blur(10px) saturate(140%);
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.3),
-    0 6px 16px rgba(0, 0, 0, 0.16);
-  transition: box-shadow 0.2s ease;
-}
-
-/* 悬停光环 */
-.shortcut-item:hover .shortcut-icon {
-  box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.4),
-    0 12px 26px rgba(0, 0, 0, 0.22),
-    0 0 0 2px rgba(255, 255, 255, 0.4);
 }
 
 .shortcut-icon img {

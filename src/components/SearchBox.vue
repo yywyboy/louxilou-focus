@@ -100,6 +100,8 @@ function doFocus() {
   emit('focus')
 
   nextTick(() => {
+    // 快速失焦后延迟回调必须放弃：否则会在失焦态把引擎图标动画拉起来
+    if (!isFocused.value) return
     inputRef.value?.focus()
     const bar = barRef.value
     if (!bar) return
@@ -172,6 +174,7 @@ function expandEngineList() {
 
   const bar = barRef.value
   nextTick(() => {
+    if (!showEngineList.value) return
     const picker = pickerRef.value
     if (bar && picker) morphGrow(bar, picker)
     if (bar) gsap.to(bar, { opacity: 0, scale: 0.94, duration: 0.22, ease: 'power2.out' })

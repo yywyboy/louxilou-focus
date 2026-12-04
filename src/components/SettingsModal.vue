@@ -56,6 +56,7 @@ watch(
       visible.value = true
       document.addEventListener('keydown', onKeydown)
       nextTick(() => {
+        if (!visible.value) return
         const panel = panelRef.value
         const origin = resolveOrigin()
         if (backdropRef.value) {
