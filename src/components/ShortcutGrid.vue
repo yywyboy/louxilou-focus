@@ -39,7 +39,7 @@ function onDockMove(e: MouseEvent) {
   for (const it of dockItems) {
     const center = rootTop + it.top + it.h / 2 - root.scrollTop
     const edgeDist = Math.abs(y - center) - it.h / 2
-    const t = edgeDist <= 0 ? 1 : Math.max(0, 1 - edgeDist / 150)
+    const t = edgeDist <= 0 ? 1 : Math.max(0, 1 - edgeDist / 260)
     if (t <= 0) {
       if (it.el.style.transform) it.el.style.transform = ''
       continue
@@ -249,25 +249,42 @@ function onImgError(e: Event) {
 }
 
 .shortcut-icon {
-  width: 48px;
-  height: 48px;
+  position: relative;
+  width: 58px;
+  height: 58px;
   border-radius: 50%;
-  background: var(--bg-glass);
-  border: 1px solid var(--glass-border);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  /* 双层玻璃：顶部高光渐变 + 玻璃底 */
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.32) 0%, rgba(255, 255, 255, 0.05) 46%, rgba(255, 255, 255, 0.16) 100%),
+    var(--bg-glass);
+  border: 1px solid rgba(255, 255, 255, 0.38);
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.5),
+    inset 0 -8px 14px rgba(255, 255, 255, 0.14),
+    0 8px 20px rgba(0, 0, 0, 0.18);
+  transition: box-shadow 0.2s ease;
+}
+
+/* 悬停光环 */
+.shortcut-item:hover .shortcut-icon {
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.55),
+    inset 0 -8px 14px rgba(255, 255, 255, 0.16),
+    0 12px 28px rgba(0, 0, 0, 0.24),
+    0 0 0 2px rgba(255, 255, 255, 0.35);
 }
 
 .shortcut-icon img {
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   object-fit: contain;
-  border-radius: 4px;
+  border-radius: 5px;
 }
 
 .shortcut-fallback {
@@ -276,9 +293,11 @@ function onImgError(e: Event) {
   justify-content: center;
   width: 100%;
   height: 100%;
-  font-size: 18px;
+  font-size: 22px;
   font-weight: 600;
-  color: var(--ink);
+  /* 白字+深影：在亮/暗玻璃面上都可读 */
+  color: #fff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5), 0 0 8px rgba(0, 0, 0, 0.35);
 }
 
 .shortcut-icon--add {
