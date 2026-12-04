@@ -1,9 +1,8 @@
 import { ref, onUnmounted } from 'vue'
 import type { Engine } from '../stores/engines'
 
-const PROXY_URL =
-  import.meta.env.VITE_SUGGEST_PROXY ||
-  (import.meta.env.DEV ? '/api/suggest' : 'https://focus-suggest.3095697053.workers.dev/suggest')
+// 同域代理：开发由 Vite 中间件提供、生产由 Pages Functions 提供；均路由 /api/suggest
+const PROXY_URL = import.meta.env.VITE_SUGGEST_PROXY || '/api/suggest'
 
 // 跨组件共享的建议缓存（LRU 风格，最多 100 条）
 const suggestionCache = new Map<string, string[]>()
@@ -47,6 +46,14 @@ function extractSuggestions(parsed: unknown): string[] {
   // Google 格式: [query, [suggestions...]]
   if (Array.isArray(parsed) && parsed.length >= 2 && Array.isArray(parsed[1])) {
     return (parsed[1] as unknown[]).filter((s): s is string => typeof s === 'string').slice(0, 6)
+  }
+
+  // DuckDuckGo 格式: [{ phrase: string }]
+  if (Array.isArray(parsed) && parsed.some((it) => (it as { phrase?: unknown })?.phrase)) {
+    return (parsed as { phrase?: unknown }[])
+      .map((it) => it?.phrase)
+      .filter((s): s is string => typeof s === 'string')
+      .slice(0, 6)
   }
 
   const obj = parsed as Record<string, unknown>

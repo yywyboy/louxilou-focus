@@ -78,8 +78,8 @@ npm run format     # Prettier 格式化
 
 项目中有两条代理链路：
 
-1. **生产环境**：Cloudflare Worker（`worker/index.js`，服务名 `focus-suggest`，路由 `/suggest`）。前端默认请求该 Worker，地址见 `src/composables/useSuggestions.ts` 的 `PROXY_URL`，可用环境变量覆盖。
-2. **本地开发**：Vite 中间件（`vite.config.ts` 中的 `suggest-proxy` 插件，路由 `/api/suggest`）。开发环境自动使用这条链路，无需配置；如需改用线上 Worker，在 `.env` 中设置 `VITE_SUGGEST_PROXY`。
+1. **生产环境**：Cloudflare Pages Functions（`functions/api/suggest.ts`，同域路由 `/api/suggest`）——与站点同域名，不受 workers.dev 等独立域名连通性影响，也无需跨域。
+2. **本地开发**：Vite 中间件（`vite.config.ts` 中的 `suggest-proxy` 插件），同样路由 `/api/suggest`，前端无需区分环境。`worker/index.js` 保留为独立 Worker 的备用实现。
 
 代理统一处理 GBK/GB2312 转码、JSONP 包裹剥离和 CORS 放行。
 

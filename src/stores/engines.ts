@@ -38,6 +38,7 @@ const defaultEngines: Engine[] = [
     id: 'duckduckgo',
     name: 'DuckDuckGo',
     searchUrl: 'https://duckduckgo.com/?q=',
+    suggestUrl: 'https://duckduckgo.com/ac/?q=',
     placeholder: '用 DuckDuckGo 搜索',
   },
   { id: 'github', name: 'GitHub', searchUrl: 'https://github.com/search?q=', placeholder: '用 GitHub 搜索' },

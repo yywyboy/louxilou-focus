@@ -12,6 +12,7 @@ const SUGGEST_URLS: Record<string, string> = {
   bing: 'https://api.bing.com/osjson.aspx?query=',
   baidu: 'https://suggestion.baidu.com/su?json=1&wd=',
   bilibili: 'https://s.search.bilibili.com/main/suggest?term=',
+  duckduckgo: 'https://duckduckgo.com/ac/?q=',
 }
 
 /** 健壮的 JSONP / JSON 解析 */
