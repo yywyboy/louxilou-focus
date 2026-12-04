@@ -2,12 +2,14 @@
 import { ref, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { gsap } from 'gsap'
 import { useEnginesStore } from '../stores/engines'
+import { useSettingsStore } from '../stores/settings'
 import { useSuggestions } from '../composables/useSuggestions'
 import SearchSuggestions from './SearchSuggestions.vue'
 
 const emit = defineEmits<{ focus: []; blur: []; hover: []; leave: [] }>()
 
 const store = useEnginesStore()
+const settingsStore = useSettingsStore()
 const { suggestions, debouncedFetch, clear: clearSuggestions } = useSuggestions()
 
 const query = ref('')
@@ -156,6 +158,7 @@ defineExpose({ doFocus, doBlur, isFocused })
 function onSearch(term?: string) {
   const q = term ?? query.value
   if (!q.trim()) return
+  settingsStore.addHistory(q)
   window.open(store.activeEngine.searchUrl + encodeURIComponent(q), '_blank')
 }
 
@@ -398,7 +401,7 @@ function onKeyDown(e: KeyboardEvent) {
 /* ---- 搜索栏主体 ---- */
 .search-bar {
   position: relative;
-  width: 200px;
+  width: 250px;
   height: 40px;
   border-radius: 20px;
   background: var(--glass);
@@ -493,6 +496,7 @@ function onKeyDown(e: KeyboardEvent) {
 .search-input::placeholder {
   color: var(--glass-ink);
   opacity: 0.8;
+  font-size: 14px;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
 }
 
@@ -573,6 +577,6 @@ function onKeyDown(e: KeyboardEvent) {
 
 @media (max-width: 640px) {
   .search-wrapper { padding: 0 12px; }
-  .search-bar { width: 160px; }
+  .search-bar { width: 210px; }
 }
 </style>

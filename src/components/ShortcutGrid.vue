@@ -1,0 +1,290 @@
+<script setup lang="ts">
+import { ref } from 'vue'
+import { useSettingsStore } from '../stores/settings'
+
+const settings = useSettingsStore()
+
+const showAddModal = ref(false)
+const newName = ref('')
+const newUrl = ref('')
+
+function getFavicon(url: string): string {
+  try {
+    const domain = new URL(url).hostname
+    return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=64`
+  } catch {
+    return ''
+  }
+}
+
+function getInitial(name: string): string {
+  return name.trim().charAt(0).toUpperCase() || '?'
+}
+
+function openAdd() {
+  newName.value = ''
+  newUrl.value = ''
+  showAddModal.value = true
+}
+
+function submitAdd() {
+  if (!newUrl.value.trim()) return
+  settings.addShortcut(newName.value, newUrl.value)
+  showAddModal.value = false
+}
+
+function onImgError(e: Event) {
+  const img = e.target as HTMLImageElement
+  img.style.display = 'none'
+  const fallback = img.nextElementSibling as HTMLElement | null
+  if (fallback) fallback.style.display = 'flex'
+}
+</script>
+
+<template>
+  <div v-if="settings.showShortcuts" class="shortcut-grid">
+    <a
+      v-for="item in settings.shortcuts"
+      :key="item.id"
+      class="shortcut-item"
+      :href="item.url"
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      <button
+        type="button"
+        class="shortcut-remove"
+        title="移除快捷方式"
+        @click.prevent.stop="settings.removeShortcut(item.id)"
+      >
+        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M18 6L6 18M6 6l12 12" />
+        </svg>
+      </button>
+      <div class="shortcut-icon">
+        <img :src="getFavicon(item.url)" :alt="item.name" @error="onImgError" />
+        <span class="shortcut-fallback">{{ getInitial(item.name) }}</span>
+      </div>
+      <span class="shortcut-name">{{ item.name }}</span>
+    </a>
+
+    <button v-if="settings.shortcuts.length < 10" type="button" class="shortcut-item shortcut-add" @click="openAdd">
+      <div class="shortcut-icon shortcut-icon--add">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+      </div>
+      <span class="shortcut-name">添加快捷方式</span>
+    </button>
+  </div>
+
+  <Teleport to="body">
+    <div v-if="showAddModal" class="modal-backdrop" @click.self="showAddModal = false">
+      <div class="modal-card">
+        <h3 class="modal-title">添加快捷方式</h3>
+        <form class="modal-form" @submit.prevent="submitAdd">
+          <label class="field">
+            <span>名称</span>
+            <input v-model="newName" type="text" placeholder="例如：GitHub" maxlength="20" />
+          </label>
+          <label class="field">
+            <span>网址</span>
+            <input v-model="newUrl" type="text" placeholder="例如：https://github.com" required />
+          </label>
+          <div class="modal-actions">
+            <button type="button" class="btn-secondary" @click="showAddModal = false">取消</button>
+            <button type="submit" class="btn-primary">完成</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </Teleport>
+</template>
+
+<style scoped>
+.shortcut-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(84px, 96px));
+  justify-content: center;
+  gap: 8px 12px;
+  width: min(560px, 92vw);
+  margin-top: 28px;
+}
+
+.shortcut-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 6px;
+  border-radius: 14px;
+  text-decoration: none;
+  color: var(--ink);
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.shortcut-item:hover {
+  background: var(--glass-hover);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transform: translateY(-2px);
+}
+
+.shortcut-remove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-glass);
+  color: var(--ink-dim);
+  opacity: 0;
+  transition: opacity 0.18s ease, background-color 0.18s ease, color 0.18s ease;
+}
+
+.shortcut-item:hover .shortcut-remove {
+  opacity: 1;
+}
+
+.shortcut-remove:hover {
+  background: var(--accent);
+  color: #fff;
+}
+
+.shortcut-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--bg-glass);
+  border: 1px solid var(--glass-border);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+}
+
+.shortcut-icon img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  border-radius: 4px;
+}
+
+.shortcut-fallback {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.shortcut-icon--add {
+  color: var(--ink);
+}
+
+.shortcut-name {
+  font-size: 12px;
+  line-height: 1.2;
+  max-width: 84px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+  /* 照片背景上文字随主题描一圈光晕：亮色配白晕、暗色配黑晕，任何壁纸下都可读 */
+  text-shadow: 0 0 3px var(--bg), 0 0 8px var(--bg), 0 1px 2px var(--bg);
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(0, 0, 0, 0.38);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.modal-card {
+  width: min(380px, 100%);
+  background: var(--bg-glass);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 22px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+  color: var(--ink);
+}
+
+.modal-title {
+  font-size: 16px;
+  font-weight: 600;
+  margin-bottom: 16px;
+}
+
+.modal-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+
+.field input {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  color: var(--ink);
+  font-size: 14px;
+}
+
+.field input:focus {
+  border-color: var(--accent);
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.btn-secondary,
+.btn-primary {
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.btn-secondary {
+  background: var(--bg-hover);
+  color: var(--ink);
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: #fff;
+}
+</style>
