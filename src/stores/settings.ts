@@ -3,6 +3,7 @@ import { defineStore } from 'pinia'
 
 export type ThemeMode = 'system' | 'light' | 'dark'
 export type WallpaperMode = 'photo' | 'pure' | 'gradient' | 'custom'
+export type ShortcutMode = 'off' | 'always' | 'on-demand'
 
 export interface Shortcut {
   id: string
@@ -15,7 +16,8 @@ const WALLPAPER_MODE_KEY = 'focus_wallpaper_mode'
 const CUSTOM_WALLPAPER_KEY = 'focus_custom_wallpaper'
 const SHORTCUTS_KEY = 'focus_shortcuts'
 const HISTORY_KEY = 'focus_search_history'
-const SHOW_SHORTCUTS_KEY = 'focus_show_shortcuts'
+const SHORTCUT_MODE_KEY = 'focus_shortcut_mode'
+const SHOW_SHORTCUTS_KEY = 'focus_show_shortcuts' // 旧布尔开关，仅用于迁移
 
 const defaultShortcuts: Shortcut[] = [
   { id: '1', name: 'GitHub', url: 'https://github.com' },
@@ -37,6 +39,13 @@ function loadJson<T>(key: string, fallback: T): T {
   }
 }
 
+/** 读取快捷方式显示模式；兼容旧的布尔开关（false → off） */
+function loadShortcutMode(): ShortcutMode {
+  const raw = localStorage.getItem(SHORTCUT_MODE_KEY) as ShortcutMode | null
+  if (raw === 'off' || raw === 'always' || raw === 'on-demand') return raw
+  return localStorage.getItem(SHOW_SHORTCUTS_KEY) === 'false' ? 'off' : 'on-demand'
+}
+
 export const useSettingsStore = defineStore('settings', () => {
   const theme = ref<ThemeMode>((localStorage.getItem(THEME_KEY) as ThemeMode) || 'system')
   const wallpaperMode = ref<WallpaperMode>(
@@ -45,7 +54,8 @@ export const useSettingsStore = defineStore('settings', () => {
   const customWallpaper = ref<string>(localStorage.getItem(CUSTOM_WALLPAPER_KEY) || '')
   const shortcuts = ref<Shortcut[]>(loadJson<Shortcut[]>(SHORTCUTS_KEY, defaultShortcuts))
   const searchHistory = ref<string[]>(loadJson<string[]>(HISTORY_KEY, []))
-  const showShortcuts = ref<boolean>(localStorage.getItem(SHOW_SHORTCUTS_KEY) !== 'false')
+  // 快捷方式显示模式：关闭 / 常驻 / 点击搜索栏后弹出（默认弹出）
+  const shortcutMode = ref<ShortcutMode>(loadShortcutMode())
 
   function applyTheme(mode: ThemeMode) {
     const root = document.documentElement
@@ -87,8 +97,8 @@ export const useSettingsStore = defineStore('settings', () => {
     { deep: true }
   )
 
-  watch(showShortcuts, (val) => {
-    localStorage.setItem(SHOW_SHORTCUTS_KEY, String(val))
+  watch(shortcutMode, (val) => {
+    localStorage.setItem(SHORTCUT_MODE_KEY, val)
   })
 
   function cycleTheme() {
@@ -134,7 +144,7 @@ export const useSettingsStore = defineStore('settings', () => {
     customWallpaper,
     shortcuts,
     searchHistory,
-    showShortcuts,
+    shortcutMode,
     cycleTheme,
     addShortcut,
     removeShortcut,

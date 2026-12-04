@@ -6,13 +6,16 @@ import { gsap } from 'gsap'
  */
 function prepareMorph(el: HTMLElement): () => void {
   const prevBlur = el.style.backdropFilter
+  const prevShadow = el.style.boxShadow
   el.style.backdropFilter = 'none'
   el.style.setProperty('-webkit-backdrop-filter', 'none')
+  el.style.boxShadow = 'none'
   el.style.transition = 'none'
   el.style.willChange = 'transform, opacity'
   return () => {
     el.style.backdropFilter = prevBlur
     el.style.removeProperty('-webkit-backdrop-filter')
+    el.style.boxShadow = prevShadow
     el.style.transition = ''
     el.style.willChange = ''
   }

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { ref, watch, nextTick } from 'vue'
+import { ref, watch, nextTick, onUnmounted } from 'vue'
 import { gsap } from 'gsap'
 import { morphGrow, morphShrink } from '../composables/useMorph'
-import { useSettingsStore, type ThemeMode, type WallpaperMode } from '../stores/settings'
+import { useSettingsStore, type ThemeMode, type WallpaperMode, type ShortcutMode } from '../stores/settings'
 
 const props = defineProps<{ open: boolean; origin?: HTMLElement | null }>()
 const emit = defineEmits<{ close: [] }>()
@@ -14,6 +14,15 @@ const visible = ref(false)
 const panelRef = ref<HTMLElement>()
 const backdropRef = ref<HTMLElement>()
 
+function onKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape' && visible.value) {
+    e.stopPropagation()
+    emit('close')
+  }
+}
+
+onUnmounted(() => document.removeEventListener('keydown', onKeydown))
+
 /** 变形原点：优先取父组件传入的按钮，取不到时回退查询，保证变形一定发生 */
 function resolveOrigin(): HTMLElement | null {
   return props.origin ?? document.querySelector<HTMLElement>('.customize-btn')
@@ -24,6 +33,7 @@ watch(
   (v) => {
     if (v) {
       visible.value = true
+      document.addEventListener('keydown', onKeydown)
       nextTick(() => {
         const panel = panelRef.value
         const origin = resolveOrigin()
@@ -43,6 +53,7 @@ watch(
         }
       })
     } else {
+      document.removeEventListener('keydown', onKeydown)
       const panel = panelRef.value
       const origin = resolveOrigin()
       const done = () => {
@@ -72,6 +83,12 @@ const wallpaperOptions: { value: WallpaperMode; label: string }[] = [
   { value: 'gradient', label: '极简渐变' },
   { value: 'pure', label: '纯净单色' },
   { value: 'custom', label: '自定义' },
+]
+
+const shortcutModeOptions: { value: ShortcutMode; label: string }[] = [
+  { value: 'off', label: '关闭' },
+  { value: 'always', label: '常驻' },
+  { value: 'on-demand', label: '点击弹出' },
 ]
 
 function applyCustomUrl() {
@@ -159,15 +176,17 @@ function onFileChange(e: Event) {
           </section>
 
           <section class="section">
-            <div class="row-between">
-              <h3>显示快捷方式</h3>
+            <h3>快捷方式</h3>
+            <div class="segmented">
               <button
+                v-for="opt in shortcutModeOptions"
+                :key="opt.value"
                 type="button"
-                class="toggle"
-                :class="{ on: settings.showShortcuts }"
-                @click="settings.showShortcuts = !settings.showShortcuts"
+                class="seg-btn"
+                :class="{ active: settings.shortcutMode === opt.value }"
+                @click="settings.shortcutMode = opt.value"
               >
-                <span class="toggle-thumb" />
+                {{ opt.label }}
               </button>
             </div>
             <button type="button" class="link-btn" @click="settings.resetShortcuts">
@@ -207,8 +226,6 @@ function onFileChange(e: Event) {
   inset: 0;
   z-index: 1000;
   background: rgba(0, 0, 0, 0.28);
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
 }
 
 .settings-panel {

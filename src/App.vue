@@ -78,7 +78,14 @@ function onSearchBlur() {
 </script>
 
 <template>
-  <div class="focus-app" :class="{ 'is-searching': searchFocused }">
+  <div
+    class="focus-app"
+    :class="{
+      'is-searching': searchFocused,
+      'shortcut-always': settings.shortcutMode === 'always',
+      'shortcut-off': settings.shortcutMode === 'off',
+    }"
+  >
     <div
       ref="bgRef"
       class="bg"
@@ -160,17 +167,32 @@ function onSearchBlur() {
   max-width: 680px;
 }
 
-/* 快捷方式容器统一过渡 */
+/* 快捷方式显示模式：默认「点击弹出」——桌面左栏随搜索聚焦滑入，移动端见下方媒体查询 */
 .center-stage :deep(.shortcut-grid) {
   transition: opacity 0.35s ease, transform 0.4s var(--ease), visibility 0s 0.4s;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-50%) translateX(-14px);
 }
 
-/* 移动端：点击搜索栏后整组上移，快捷方式在搜索栏下方淡入 */
+.focus-app.is-searching :deep(.shortcut-grid),
+.focus-app.shortcut-always :deep(.shortcut-grid) {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(-50%);
+  transition: opacity 0.35s ease, transform 0.4s var(--ease), visibility 0s;
+}
+
+.focus-app.shortcut-off :deep(.shortcut-grid) {
+  display: none;
+}
+
+/* 移动端：默认搜索栏沉底；点击后栏固定到顶部，快捷方式填满下方（与条目数无关） */
 @media (max-width: 640px) {
   .main {
     align-items: stretch;
     justify-content: flex-start;
-    padding: 10vh 12px 64px;
+    padding: 10vh 12px 48px;
   }
 
   .center-stage {
@@ -179,45 +201,44 @@ function onSearchBlur() {
     justify-content: flex-start;
   }
 
-  /* 搜索栏在上、整组贴底；快捷方式默认收起不占位 */
   .search-wrapper {
     margin-top: auto;
     margin-bottom: 18vh;
     transition: margin-bottom 0.45s var(--ease);
+    z-index: 2;
+  }
+
+  .focus-app.is-searching .search-wrapper,
+  .focus-app.shortcut-always .search-wrapper {
+    margin-bottom: 8px;
   }
 
   /* ShortcutGrid 是多根组件（含 Teleport），父作用域样式需 :deep 才能命中 */
   .center-stage :deep(.shortcut-grid) {
-    max-height: 0;
-    margin: 0 auto;
+    height: 0;
+    margin: 0;
     padding: 0;
     opacity: 0;
     overflow: hidden;
     visibility: hidden;
     transform: translateY(16px);
     transition:
-      max-height 0.45s var(--ease),
-      margin 0.45s var(--ease),
+      height 0.45s var(--ease),
       opacity 0.35s ease,
       transform 0.45s var(--ease),
       visibility 0s 0.45s;
   }
 
-  /* 点击搜索栏：整组上移，快捷方式在栏下方上移淡入 */
-  .focus-app.is-searching .search-wrapper {
-    margin-bottom: 8px;
-  }
-
-  .focus-app.is-searching :deep(.shortcut-grid) {
-    max-height: 55vh;
-    margin: 0 auto 18vh;
-    overflow-y: auto;
+  .focus-app.is-searching :deep(.shortcut-grid),
+  .focus-app.shortcut-always :deep(.shortcut-grid) {
+    height: calc(100% - 58px);
     opacity: 1;
     visibility: visible;
+    overflow-y: auto;
+    overflow-x: hidden;
     transform: none;
     transition:
-      max-height 0.45s var(--ease),
-      margin 0.45s var(--ease),
+      height 0.45s var(--ease),
       opacity 0.35s ease,
       transform 0.45s var(--ease),
       visibility 0s;
@@ -227,14 +248,6 @@ function onSearchBlur() {
   .search-wrapper:has(.search-input:not(:placeholder-shown)) + :deep(.shortcut-grid) {
     opacity: 0;
     visibility: hidden;
-  }
-
-  /* 触屏键盘弹出：压缩快捷方式可视区并抬高整组，保证栏与列表都在键盘之上 */
-  @media (hover: none) {
-    .focus-app.is-searching :deep(.shortcut-grid) {
-      max-height: 34vh;
-      margin-bottom: 40vh;
-    }
   }
 }
 

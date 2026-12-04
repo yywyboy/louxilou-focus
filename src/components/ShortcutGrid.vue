@@ -42,7 +42,7 @@ function onImgError(e: Event) {
 </script>
 
 <template>
-  <div v-if="settings.showShortcuts" class="shortcut-grid">
+  <div v-if="settings.shortcutMode !== 'off'" class="shortcut-grid">
     <a
       v-for="item in settings.shortcuts"
       :key="item.id"
@@ -114,12 +114,15 @@ function onImgError(e: Event) {
   flex-direction: column;
   align-items: center;
   gap: 12px;
-  max-height: 84vh;
+  max-height: 88vh;
   overflow-y: auto;
   overflow-x: hidden;
   padding: 6px;
   z-index: 10;
   scrollbar-width: none;
+  /* 裁切边缘柔化：内容滚动至视窗边缘时渐隐 */
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 18px, #000 calc(100% - 24px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 18px, #000 calc(100% - 24px), transparent 100%);
 }
 
 .shortcut-item {

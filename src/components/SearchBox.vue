@@ -541,8 +541,6 @@ function onKeyDown(e: KeyboardEvent) {
   inset: 0;
   z-index: 90;
   background: rgba(0, 0, 0, 0.28);
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
   animation: fade-in 0.22s ease both;
 }
 
