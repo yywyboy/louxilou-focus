@@ -77,7 +77,7 @@ function onSearchBlur() {
 </script>
 
 <template>
-  <div class="focus-app">
+  <div class="focus-app" :class="{ 'is-searching': searchFocused }">
     <div
       ref="bgRef"
       class="bg"
@@ -213,6 +213,44 @@ function onSearchBlur() {
   align-items: center;
   width: 100%;
   max-width: 680px;
+}
+
+/* 移动端：快捷入口在上，搜索栏沉到中下部（拇指易达区） */
+@media (max-width: 640px) {
+  .main {
+    align-items: stretch;
+    justify-content: flex-start;
+    padding: 10vh 12px 64px;
+  }
+
+  .center-stage {
+    height: 100%;
+    max-width: none;
+    justify-content: flex-start;
+  }
+
+  /* ShortcutGrid 是多根组件（含 Teleport），父作用域样式需 :deep 才能命中 */
+  .center-stage :deep(.shortcut-grid) {
+    order: 1;
+  }
+
+  .search-wrapper {
+    order: 2;
+    margin-top: auto;
+    margin-bottom: 18vh;
+    transition: margin-bottom 0.3s var(--ease);
+  }
+
+  /* 键盘弹出（输入聚焦）时上移，避免被键盘遮挡；同时快捷方式退场，避免与上移后的搜索栏/建议/引擎列表重叠 */
+  .focus-app.is-searching .search-wrapper {
+    margin-bottom: 45vh;
+  }
+
+  .focus-app.is-searching :deep(.shortcut-grid) {
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
 }
 
 .footer {
