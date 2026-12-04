@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { useSettingsStore } from '../stores/settings'
 
 const settings = useSettingsStore()
@@ -7,6 +7,61 @@ const settings = useSettingsStore()
 const showAddModal = ref(false)
 const newName = ref('')
 const newUrl = ref('')
+const gridRef = ref<HTMLElement>()
+
+// ---- Dock 栏放大（桌面悬停设备）----
+const hoverable = typeof window !== 'undefined' && window.matchMedia('(hover: hover)').matches
+
+interface DockItem {
+  el: HTMLElement
+  top: number
+  h: number
+}
+let dockItems: DockItem[] = []
+
+function cacheDockItems() {
+  const root = gridRef.value
+  if (!root) return
+  dockItems = Array.from(root.querySelectorAll<HTMLElement>('.shortcut-item')).map((el) => ({
+    el,
+    top: el.offsetTop,
+    h: el.offsetHeight,
+  }))
+}
+
+function onDockMove(e: MouseEvent) {
+  if (!hoverable) return
+  const root = gridRef.value
+  if (!root) return
+  if (!dockItems.length) cacheDockItems()
+  const rootTop = root.getBoundingClientRect().top
+  const y = e.clientY
+  for (const it of dockItems) {
+    const center = rootTop + it.top + it.h / 2 - root.scrollTop
+    const edgeDist = Math.abs(y - center) - it.h / 2
+    const t = edgeDist <= 0 ? 1 : Math.max(0, 1 - edgeDist / 150)
+    if (t <= 0) {
+      if (it.el.style.transform) it.el.style.transform = ''
+      continue
+    }
+    // 靠近的图标放大，并向远离光标方向推开邻居（Dock 手感）
+    const scale = 1 + 0.5 * t
+    const shift = (center - y) * 0.16 * t
+    it.el.style.transform = `translateY(${shift.toFixed(1)}px) scale(${scale.toFixed(3)})`
+  }
+}
+
+function onDockLeave() {
+  for (const it of dockItems) it.el.style.transform = ''
+}
+
+// 增删快捷方式后缓存失效
+watch(
+  () => settings.shortcuts.length,
+  () => {
+    dockItems = []
+  },
+)
 
 function getFavicon(url: string): string {
   try {
@@ -42,7 +97,13 @@ function onImgError(e: Event) {
 </script>
 
 <template>
-  <div v-if="settings.shortcutMode !== 'off'" class="shortcut-grid">
+  <div
+    v-if="settings.shortcutMode !== 'off'"
+    ref="gridRef"
+    class="shortcut-grid"
+    @mousemove="onDockMove"
+    @mouseleave="onDockLeave"
+  >
     <a
       v-for="item in settings.shortcuts"
       :key="item.id"

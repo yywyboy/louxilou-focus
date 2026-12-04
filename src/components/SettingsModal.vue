@@ -23,9 +23,30 @@ function onKeydown(e: KeyboardEvent) {
 
 onUnmounted(() => document.removeEventListener('keydown', onKeydown))
 
-/** 变形原点：优先取父组件传入的按钮，取不到时回退查询，保证变形一定发生 */
+/** 变形原点：仅接受真实元素，取不到时回查按钮，保证变形一定有起点 */
 function resolveOrigin(): HTMLElement | null {
-  return props.origin ?? document.querySelector<HTMLElement>('.customize-btn')
+  if (props.origin instanceof HTMLElement) return props.origin
+  return document.querySelector<HTMLElement>('.customize-btn')
+}
+
+function playOpen(panel: HTMLElement, origin: HTMLElement | null) {
+  try {
+    if (origin) {
+      morphGrow(origin, panel)
+      // 按钮溶出：视觉上「按钮变成了卡片」
+      gsap.to(origin, { opacity: 0, scale: 0.88, duration: 0.2, ease: 'power2.out' })
+    } else {
+      gsap.fromTo(
+        panel,
+        { opacity: 0, y: 16, scale: 0.96 },
+        { opacity: 1, y: 0, scale: 1, duration: 0.3, ease: 'power3.out' },
+      )
+    }
+  } catch {
+    // 形变失败也要保证可见：退化为普通淡入
+    gsap.fromTo(panel, { opacity: 0 }, { opacity: 1, duration: 0.25 })
+    if (origin) gsap.set(origin, { opacity: 1, scale: 1, clearProps: 'all' })
+  }
 }
 
 watch(
@@ -37,20 +58,10 @@ watch(
       nextTick(() => {
         const panel = panelRef.value
         const origin = resolveOrigin()
-        if (panel && origin) {
-          morphGrow(origin, panel)
-          // 按钮溶出：视觉上「按钮变成了卡片」
-          gsap.to(origin, { opacity: 0, scale: 0.88, duration: 0.2, ease: 'power2.out' })
-        } else if (panel) {
-          gsap.fromTo(
-            panel,
-            { opacity: 0, y: 16, scale: 0.96 },
-            { opacity: 1, y: 0, scale: 1, duration: 0.3, ease: 'power3.out' },
-          )
-        }
         if (backdropRef.value) {
           gsap.fromTo(backdropRef.value, { opacity: 0 }, { opacity: 1, duration: 0.25 })
         }
+        if (panel) playOpen(panel, origin)
       })
     } else {
       document.removeEventListener('keydown', onKeydown)
@@ -441,8 +452,6 @@ function onFileChange(e: Event) {
   color: var(--ink-ghost);
 }
 
-/* 开合动画由 GSAP 变形驱动（见 useMorph），背景初始透明 */
-.settings-backdrop {
-  opacity: 0;
-}
+/* 开合动画由 GSAP 变形驱动（见 useMorph）；背景不预置透明，
+   保证即使动画异常卡片也可见 */
 </style>
