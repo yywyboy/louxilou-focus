@@ -500,12 +500,16 @@ function onKeyDown(e: KeyboardEvent) {
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
 }
 
-/* 展开态玻璃变亮，占位必须跟随输入文字色翻成深色（暗色主题则翻成浅色），否则白字白底会视觉消失 */
-.search-bar.is-hovered .search-input::placeholder,
-.search-bar.is-focused .search-input::placeholder {
+/* 悬停展开时玻璃变亮，占位跟随输入文字色翻深（暗色主题翻浅），避免白字白底 */
+.search-bar.is-hovered .search-input::placeholder {
   color: var(--glass-ink-strong);
   opacity: 0.55;
   text-shadow: none;
+}
+
+/* 聚焦展开后引擎名已在左侧标识引擎，居中占位删除 */
+.search-bar.is-focused .search-input::placeholder {
+  opacity: 0;
 }
 
 .search-input {
