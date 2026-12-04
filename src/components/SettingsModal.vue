@@ -14,6 +14,11 @@ const visible = ref(false)
 const panelRef = ref<HTMLElement>()
 const backdropRef = ref<HTMLElement>()
 
+/** 变形原点：优先取父组件传入的按钮，取不到时回退查询，保证变形一定发生 */
+function resolveOrigin(): HTMLElement | null {
+  return props.origin ?? document.querySelector<HTMLElement>('.customize-btn')
+}
+
 watch(
   () => props.open,
   (v) => {
@@ -21,8 +26,9 @@ watch(
       visible.value = true
       nextTick(() => {
         const panel = panelRef.value
-        if (panel && props.origin) {
-          morphGrow(props.origin, panel)
+        const origin = resolveOrigin()
+        if (panel && origin) {
+          morphGrow(origin, panel)
         } else if (panel) {
           gsap.fromTo(
             panel,
@@ -36,12 +42,13 @@ watch(
       })
     } else {
       const panel = panelRef.value
+      const origin = resolveOrigin()
       const done = () => {
         visible.value = false
       }
       if (backdropRef.value) gsap.to(backdropRef.value, { opacity: 0, duration: 0.22 })
-      if (panel && props.origin) {
-        morphShrink(panel, props.origin, 0.26, done)
+      if (panel && origin) {
+        morphShrink(panel, origin, 0.28, done)
       } else if (panel) {
         gsap.to(panel, { opacity: 0, y: 12, duration: 0.22, onComplete: done })
       } else {
