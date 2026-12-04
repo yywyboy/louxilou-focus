@@ -192,7 +192,8 @@ function onSearchBlur() {
   .main {
     align-items: stretch;
     justify-content: flex-start;
-    padding: 10vh 12px 48px;
+    /* 顶距用像素锚定：输入法弹出时不随视口高度跳动 */
+    padding: 72px 12px 48px;
   }
 
   .center-stage {
