@@ -29,6 +29,8 @@ watch(
         const origin = resolveOrigin()
         if (panel && origin) {
           morphGrow(origin, panel)
+          // 按钮溶出：视觉上「按钮变成了卡片」
+          gsap.to(origin, { opacity: 0, scale: 0.88, duration: 0.2, ease: 'power2.out' })
         } else if (panel) {
           gsap.fromTo(
             panel,
@@ -49,6 +51,7 @@ watch(
       if (backdropRef.value) gsap.to(backdropRef.value, { opacity: 0, duration: 0.22 })
       if (panel && origin) {
         morphShrink(panel, origin, 0.28, done)
+        gsap.to(origin, { opacity: 1, scale: 1, duration: 0.24, ease: 'power2.out', delay: 0.1 })
       } else if (panel) {
         gsap.to(panel, { opacity: 0, y: 12, duration: 0.22, onComplete: done })
       } else {
@@ -203,23 +206,29 @@ function onFileChange(e: Event) {
   position: fixed;
   inset: 0;
   z-index: 1000;
-  background: rgba(0, 0, 0, 0.32);
-  backdrop-filter: blur(4px);
-  display: flex;
-  justify-content: flex-end;
+  background: rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
 }
 
 .settings-panel {
-  width: min(360px, 100vw);
-  height: 100%;
-  background: var(--bg-glass);
-  backdrop-filter: blur(32px);
-  -webkit-backdrop-filter: blur(32px);
-  border-left: 1px solid var(--border);
+  /* 居中小卡片：由自定义按钮变形而来 */
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(380px, 92vw);
+  height: max-content;
+  max-height: 86vh;
+  overflow-y: auto;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(24px) saturate(160%);
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  border: 1px solid var(--glass-border);
   color: var(--ink);
   display: flex;
   flex-direction: column;
-  box-shadow: -12px 0 40px rgba(0, 0, 0, 0.18);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.25), 0 8px 20px rgba(0, 0, 0, 0.12);
 }
 
 .settings-header {
