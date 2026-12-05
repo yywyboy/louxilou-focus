@@ -23,6 +23,7 @@ onMounted(() => {
   img.src = '/bg.png'
   window.visualViewport?.addEventListener('resize', syncMobileViewport)
   window.visualViewport?.addEventListener('scroll', syncMobileViewport)
+  syncMobileViewport()
 })
 
 onUnmounted(() => {
@@ -37,7 +38,18 @@ function syncMobileViewport() {
   const vv = window.visualViewport
   const wrapper = document.querySelector<HTMLElement>('.search-wrapper')
   const grid = document.querySelector<HTMLElement>('.shortcut-grid')
-  if (!vv || !wrapper || !grid) return
+  const stage = document.querySelector<HTMLElement>('.center-stage')
+  if (!vv || !wrapper || !grid || !stage) return
+
+  // 空闲时搜索栏沉底的位移量：让栏落在视口约 2/3 处
+  const barH = wrapper.offsetHeight || 48
+  const idleShift = Math.max(120, Math.round(vv.height * 0.42 - barH / 2))
+  stage.style.setProperty('--idle-shift', `${idleShift}px`)
+
+  if (!searchFocused.value && settings.shortcutMode !== 'always') {
+    grid.style.maxHeight = ''
+    return
+  }
   const vvBottom = vv.offsetTop + vv.height
   const gridTop = wrapper.getBoundingClientRect().bottom + 8
   grid.style.maxHeight = `${Math.max(160, vvBottom - gridTop - 8)}px`
@@ -78,14 +90,21 @@ function onSearchHover() {
 
 function onSearchLeave() {
   if (!searchFocused.value && bgRef.value && isPhotoBg.value) {
-    gsap.to(bgRef.value, { scale: 1, filter: 'blur(0px)', duration: 0.4, ease: 'power2.out', overwrite: 'auto' })
+    gsap.to(bgRef.value, { scale: 1, duration: 0.4, ease: 'power2.out', overwrite: 'auto' })
   }
 }
+
+const isMobile = () => window.matchMedia('(max-width: 640px)').matches
 
 function onSearchFocus() {
   searchFocused.value = true
   if (bgRef.value && isPhotoBg.value) {
-    gsap.to(bgRef.value, { scale: 1.05, filter: 'blur(8px)', duration: 0.6, ease: 'power2.out', overwrite: 'auto' })
+    // 移动端不做全屏高斯模糊：那是整页卡顿的主因，只保留轻微放大
+    if (isMobile()) {
+      gsap.to(bgRef.value, { scale: 1.03, duration: 0.6, ease: 'power2.out', overwrite: 'auto' })
+    } else {
+      gsap.to(bgRef.value, { scale: 1.05, filter: 'blur(8px)', duration: 0.6, ease: 'power2.out', overwrite: 'auto' })
+    }
   }
   requestAnimationFrame(syncMobileViewport)
 }
@@ -93,7 +112,11 @@ function onSearchFocus() {
 function onSearchBlur() {
   searchFocused.value = false
   if (bgRef.value && isPhotoBg.value) {
-    gsap.to(bgRef.value, { scale: 1, filter: 'blur(0px)', duration: 0.4, ease: 'power2.out', overwrite: 'auto' })
+    if (isMobile()) {
+      gsap.to(bgRef.value, { scale: 1, duration: 0.4, ease: 'power2.out', overwrite: 'auto' })
+    } else {
+      gsap.to(bgRef.value, { scale: 1, filter: 'blur(0px)', duration: 0.4, ease: 'power2.out', overwrite: 'auto' })
+    }
   }
   requestAnimationFrame(syncMobileViewport)
 }
@@ -120,15 +143,17 @@ function onSearchBlur() {
 
     <main class="main">
       <div class="center-stage">
-        <SearchBox
-          ref="searchRef"
-          @hover="onSearchHover"
-          @leave="onSearchLeave"
-          @focus="onSearchFocus"
-          @blur="onSearchBlur"
-        />
+        <div class="stage-inner">
+          <SearchBox
+            ref="searchRef"
+            @hover="onSearchHover"
+            @leave="onSearchLeave"
+            @focus="onSearchFocus"
+            @blur="onSearchBlur"
+          />
 
-        <ShortcutGrid />
+          <ShortcutGrid />
+        </div>
       </div>
     </main>
 
@@ -189,6 +214,13 @@ function onSearchBlur() {
   max-width: 680px;
 }
 
+.stage-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+}
+
 /* 快捷方式显示模式：默认「点击弹出」——桌面左栏随搜索聚焦滑入，移动端见下方媒体查询 */
 .center-stage :deep(.shortcut-grid) {
   transition: opacity 0.35s ease, transform 0.4s var(--ease), visibility 0s 0.4s;
@@ -222,25 +254,31 @@ function onSearchBlur() {
     height: 100%;
     max-width: none;
     justify-content: flex-start;
+    overflow: hidden;
+  }
+
+  /* 沉底/吸顶用 transform（可 GPU 补间）；margin-top:auto 无法过渡，是退出时抽搐的来源 */
+  .stage-inner {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    transform: translateY(var(--idle-shift, 38vh));
+    transition: transform 0.45s var(--ease);
+    will-change: transform;
+  }
+
+  .focus-app.is-searching .stage-inner,
+  .focus-app.shortcut-always .stage-inner {
+    transform: translateY(0);
   }
 
   .search-wrapper {
-    margin-top: auto;
-    margin-bottom: 18vh;
-    transition:
-      margin-top 0.45s var(--ease),
-      margin-bottom 0.45s var(--ease);
+    margin: 0 0 16px;
     z-index: 2;
   }
 
-  /* 聚焦/常显：搜索栏吸顶，快捷方式填满栏下方可视区 */
-  .focus-app.is-searching .search-wrapper,
-  .focus-app.shortcut-always .search-wrapper {
-    margin-top: 0;
-    margin-bottom: 16px;
-  }
-
-  /* ShortcutGrid 是多根组件（含 Teleport），父作用域样式需 :deep 才能命中 */
+  /* ShortcutGrid 是多根组件（含 Teleport），父作用域样式需 :deep 才能命中。
+     只动 opacity/transform，不再补间 height/flex —— 布局属性动画在手机上必卡。 */
   .center-stage :deep(.shortcut-grid) {
     height: 0;
     flex: 0 0 auto;
@@ -249,16 +287,15 @@ function onSearchBlur() {
     opacity: 0;
     overflow: hidden;
     visibility: hidden;
+    pointer-events: none;
     transform: translateY(16px);
     /* 移动端裁切掉桌面 Dock 的上下渐隐遮罩，避免键盘边缘字被抹掉 */
     -webkit-mask-image: none;
     mask-image: none;
     transition:
-      height 0.45s var(--ease),
-      max-height 0.25s ease,
-      opacity 0.35s ease,
-      transform 0.45s var(--ease),
-      visibility 0s 0.45s;
+      opacity 0.3s ease,
+      transform 0.4s var(--ease),
+      visibility 0s 0.4s;
   }
 
   .focus-app.is-searching :deep(.shortcut-grid),
@@ -268,14 +305,13 @@ function onSearchBlur() {
     min-height: 0;
     opacity: 1;
     visibility: visible;
+    pointer-events: auto;
     overflow-y: auto;
     overflow-x: hidden;
     transform: none;
     transition:
-      height 0.45s var(--ease),
-      max-height 0.25s ease,
-      opacity 0.35s ease,
-      transform 0.45s var(--ease),
+      opacity 0.3s ease,
+      transform 0.4s var(--ease),
       visibility 0s;
   }
 
@@ -283,6 +319,13 @@ function onSearchBlur() {
   .search-wrapper:has(.search-input:not(:placeholder-shown)) + :deep(.shortcut-grid) {
     opacity: 0;
     visibility: hidden;
+    pointer-events: none;
+  }
+
+  /* 移动端玻璃模糊减配：全屏 backdrop 上的大 blur 是卡顿放大器 */
+  :deep(.search-bar) {
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
   }
 }
 
