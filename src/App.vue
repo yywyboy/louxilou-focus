@@ -31,15 +31,16 @@ onUnmounted(() => {
 })
 
 /** 移动端：跟随软键盘可视区，把快捷方式区裁到键盘之上，避免被键盘挤压。
- *  不测量动画中的网格，改用稳定锚点（舞台顶 + 栏高48 + 间距64）推算，任何时刻调用都正确。 */
+ *  锚点用搜索栏底边（不在动画中），任何时刻调用都正确。 */
 function syncMobileViewport() {
   if (!window.matchMedia('(max-width: 640px)').matches) return
   const vv = window.visualViewport
-  const stage = document.querySelector<HTMLElement>('.center-stage')
+  const wrapper = document.querySelector<HTMLElement>('.search-wrapper')
   const grid = document.querySelector<HTMLElement>('.shortcut-grid')
-  if (!vv || !stage || !grid) return
-  const gridTop = stage.getBoundingClientRect().top + 112
-  grid.style.maxHeight = `${Math.max(160, vv.height - gridTop - 12)}px`
+  if (!vv || !wrapper || !grid) return
+  const vvBottom = vv.offsetTop + vv.height
+  const gridTop = wrapper.getBoundingClientRect().bottom + 8
+  grid.style.maxHeight = `${Math.max(160, vvBottom - gridTop - 8)}px`
 }
 
 const bgStyle = computed(() => {
@@ -226,24 +227,32 @@ function onSearchBlur() {
   .search-wrapper {
     margin-top: auto;
     margin-bottom: 18vh;
-    transition: margin-bottom 0.45s var(--ease);
+    transition:
+      margin-top 0.45s var(--ease),
+      margin-bottom 0.45s var(--ease);
     z-index: 2;
   }
 
+  /* 聚焦/常显：搜索栏吸顶，快捷方式填满栏下方可视区 */
   .focus-app.is-searching .search-wrapper,
   .focus-app.shortcut-always .search-wrapper {
-    margin-bottom: 64px;
+    margin-top: 0;
+    margin-bottom: 16px;
   }
 
   /* ShortcutGrid 是多根组件（含 Teleport），父作用域样式需 :deep 才能命中 */
   .center-stage :deep(.shortcut-grid) {
     height: 0;
+    flex: 0 0 auto;
     margin: 0;
     padding: 0;
     opacity: 0;
     overflow: hidden;
     visibility: hidden;
     transform: translateY(16px);
+    /* 移动端裁切掉桌面 Dock 的上下渐隐遮罩，避免键盘边缘字被抹掉 */
+    -webkit-mask-image: none;
+    mask-image: none;
     transition:
       height 0.45s var(--ease),
       max-height 0.25s ease,
@@ -254,7 +263,9 @@ function onSearchBlur() {
 
   .focus-app.is-searching :deep(.shortcut-grid),
   .focus-app.shortcut-always :deep(.shortcut-grid) {
-    height: calc(100% - 114px);
+    height: auto;
+    flex: 1 1 auto;
+    min-height: 0;
     opacity: 1;
     visibility: visible;
     overflow-y: auto;

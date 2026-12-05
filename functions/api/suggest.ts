@@ -29,7 +29,10 @@ export const onRequestGet: PagesFunction = async (context) => {
   const q = url.searchParams.get('q')
 
   if (!engine || !q || !SUGGEST_URLS[engine]) {
-    return new Response('Bad request', { status: 400 })
+    return new Response(JSON.stringify({ error: 'bad_request' }), {
+      status: 400,
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+    })
   }
 
   try {
@@ -51,6 +54,9 @@ export const onRequestGet: PagesFunction = async (context) => {
       },
     })
   } catch {
-    return new Response('Upstream error', { status: 502 })
+    return new Response(JSON.stringify({ error: 'upstream_error' }), {
+      status: 502,
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+    })
   }
 }

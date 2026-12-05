@@ -521,15 +521,16 @@ function ungroupOpenFolder() {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     justify-content: center;
+    align-content: start;
     gap: 6px;
     width: 100%;
     max-width: 600px;
     margin: 0 auto;
-    max-height: none;
-    overflow: visible;
-    /* 与 .search-wrapper 同款盒模型：内容宽度 = 展开后搜索栏宽度 */
-    padding: 0 12px;
+    /* 高度/滚动交给 App.vue 的键盘可视区裁切，这里不再盖掉 */
+    padding: 4px 12px 12px;
     box-sizing: border-box;
+    -webkit-mask-image: none;
+    mask-image: none;
   }
 }
 

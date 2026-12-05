@@ -22,4 +22,5 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy dist --project-name=louxilou-focus
+          # functions/ 必须显式指定：只传 dist 时部分 wrangler 版本不会带上 Pages Functions
+          command: pages deploy dist --project-name=louxilou-focus --functions-dir=functions
