@@ -83,6 +83,45 @@ function extractSuggestions(parsed: unknown): string[] {
   return []
 }
 
+/** 代理不可用时的 JSONP 兜底（目前仅百度开放 JSONP） */
+function fetchJsonpFallback(q: string, engine: Engine, signal: AbortSignal): Promise<string[]> {
+  if (engine.id !== 'baidu') return Promise.resolve([])
+  return new Promise((resolve, reject) => {
+    const cbName = `__focus_sug_${Math.random().toString(36).slice(2)}`
+    const script = document.createElement('script')
+    const timer = window.setTimeout(() => {
+      cleanup()
+      reject(new Error('jsonP timeout'))
+    }, 4000)
+
+    function cleanup() {
+      window.clearTimeout(timer)
+      script.remove()
+      delete (window as unknown as Record<string, unknown>)[cbName]
+    }
+
+    const onAbort = () => {
+      cleanup()
+      reject(new Error('aborted'))
+    }
+    signal.addEventListener('abort', onAbort, { once: true })
+
+    ;(window as unknown as Record<string, unknown>)[cbName] = (data: unknown) => {
+      signal.removeEventListener('abort', onAbort)
+      cleanup()
+      resolve(extractSuggestions(data))
+    }
+
+    script.src = `https://suggestion.baidu.com/su?wd=${encodeURIComponent(q)}&cb=${cbName}`
+    script.onerror = () => {
+      signal.removeEventListener('abort', onAbort)
+      cleanup()
+      reject(new Error('jsonP error'))
+    }
+    document.head.appendChild(script)
+  })
+}
+
 export function useSuggestions() {
   const suggestions = ref<string[]>([])
   const loading = ref(false)
@@ -110,18 +149,29 @@ export function useSuggestions() {
 
     try {
       const res = await fetch(url, { signal: abortCtrl.signal })
-      if (!res.ok) {
-        suggestions.value = []
+      const text = res.ok ? await res.text() : ''
+      // 站点 SPA 回退会把 /api/suggest 也回成 HTML，此时走兜底
+      const looksHtml = text.trimStart().startsWith('<')
+      const result = res.ok && !looksHtml ? parseResponse(text) : []
+      if (result.length > 0) {
+        suggestions.value = result
+        cacheSet(cacheKey, result)
         return
       }
-      const text = await res.text()
-      const result = parseResponse(text)
-      suggestions.value = result
-      cacheSet(cacheKey, result)
+      if (abortCtrl.signal.aborted) return
+      const fallback = await fetchJsonpFallback(q, engine, abortCtrl.signal)
+      if (fallback.length > 0) {
+        suggestions.value = fallback
+        cacheSet(cacheKey, fallback)
+      } else {
+        suggestions.value = []
+      }
     } catch {
       // AbortError 时保持现有建议
       if (!(abortCtrl?.signal.aborted)) {
-        suggestions.value = []
+        const fallback = await fetchJsonpFallback(q, engine, abortCtrl.signal).catch(() => [] as string[])
+        suggestions.value = fallback
+        if (fallback.length > 0) cacheSet(cacheKey, fallback)
       }
     } finally {
       loading.value = false
