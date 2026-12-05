@@ -1,8 +1,10 @@
 name: Deploy to Cloudflare Pages
 
+# 实际生产由 Cloudflare Pages 的 Git 集成部署。本工作区需要
+# CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID 两个 Secrets 才能跑通，
+# 仅保留手动触发，避免每次 push 都红一片。
 on:
-  push:
-    branches: [master]
+  workflow_dispatch:
 
 jobs:
   deploy:
