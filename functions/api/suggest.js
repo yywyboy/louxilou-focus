@@ -1,6 +1,7 @@
 /**
- * Cloudflare Pages 高级模式入口：处理 /api/suggest，其余走静态资源。
- * 放在 public/ 会被 Vite 拷进 dist/，Git 集成部署即可带上。
+ * 搜索建议同域代理（Cloudflare Pages Functions）。
+ * 路由 /api/suggest?engine=<id>&q=<关键词>
+ * 用纯 JS 写，避免 TS 类型导致 Pages 构建丢弃该函数。
  */
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
@@ -20,9 +21,11 @@ function stripJsonp(text) {
   return m ? m[1] : trimmed
 }
 
-async function handleSuggest(url) {
+export async function onRequestGet(context) {
+  const url = new URL(context.request.url)
   const engine = url.searchParams.get('engine')
   const q = url.searchParams.get('q')
+
   if (!engine || !q || !SUGGEST_URLS[engine]) {
     return new Response(JSON.stringify({ error: 'bad_request' }), {
       status: 400,
@@ -54,14 +57,4 @@ async function handleSuggest(url) {
       headers: { 'Content-Type': 'application/json; charset=utf-8' },
     })
   }
-}
-
-export default {
-  async fetch(request, env) {
-    const url = new URL(request.url)
-    if (url.pathname === '/api/suggest') {
-      return handleSuggest(url)
-    }
-    return env.ASSETS.fetch(request)
-  },
 }
